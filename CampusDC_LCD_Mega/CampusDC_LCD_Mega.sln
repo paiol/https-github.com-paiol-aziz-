@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37827.9
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CampusDC_LCD_Mega", "CampusDC_LCD_Mega.vcxproj", "{E1F93A25-1A32-4D76-8A93-7B69B7E47705}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x86 = Debug|x86
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E1F93A25-1A32-4D76-8A93-7B69B7E47705}.Debug|x86.ActiveCfg = Debug|x86
+		{E1F93A25-1A32-4D76-8A93-7B69B7E47705}.Debug|x86.Build.0 = Debug|x86
+		{E1F93A25-1A32-4D76-8A93-7B69B7E47705}.Release|x86.ActiveCfg = Release|x86
+		{E1F93A25-1A32-4D76-8A93-7B69B7E47705}.Release|x86.Build.0 = Release|x86
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {8454E3C1-654C-4BA5-B520-F77A8AC32871}
+	EndGlobalSection
+EndGlobal
