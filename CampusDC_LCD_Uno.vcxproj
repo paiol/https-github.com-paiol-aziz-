@@ -51,6 +51,10 @@
       <FileType>CppCode</FileType>
       <DeploymentContent>true</DeploymentContent>
     </ClCompile>
+    <ClCompile Include="LiquidCrystal.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="LiquidCrystal.h" />
   </ItemGroup>
   <PropertyGroup>
     <DebuggerFlavor>VisualMicroDebugger</DebuggerFlavor>

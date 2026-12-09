@@ -4,7 +4,8 @@
    ECRA LCD 16x2 (1602) — Arduino Uno R3 ou Nano (5 V)
   ============================================================
    Versao para o LCD 1602 azul do kit (sem shield TFT).
-   Biblioteca: LiquidCrystal (ja vem com o Arduino IDE).
+   Biblioteca: LiquidCrystal v1.0.7 (copia na pasta do projeto,
+   nao precisa de instalar; licenca em LiquidCrystal_LICENSE.txt).
 
    LIGACOES DO LCD (16 pinos, da esquerda para a direita)
    ----------------------------------------------------------
@@ -42,7 +43,7 @@
    O LCD nao tem acentos: textos escritos sem acentos.
   ============================================================
 */
-#include <LiquidCrystal.h>
+#include "LiquidCrystal.h"     // biblioteca incluida na pasta do projeto (v1.0.7)
 #include <SoftwareSerial.h>
 #include <EEPROM.h>
 
