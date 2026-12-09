@@ -115,7 +115,7 @@ char         solNivel = 'N';
 
 void textoSolar(char* l1, char* l2) {
   const char* nv = (solNivel == 'F') ? "FORTE" : (solNivel == 'R') ? "FRACO" : "NOITE";
-  char a[17], b[17];
+  char a[24], b[24];                    // folga; preencher() corta a 16
   snprintf(a, sizeof(a), "Sol %u,%uV %s", solPainel / 1000, (solPainel % 1000) / 100, nv);
   snprintf(b, sizeof(b), "Bat %u,%uV  %u%%", solBat / 1000, (solBat % 1000) / 100, solPct);
   preencher(l1, a, 16);
