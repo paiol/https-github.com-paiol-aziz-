@@ -57,6 +57,9 @@
    O LCD nao tem acentos: textos escritos sem acentos.
   ============================================================
 */
+#if !defined(ARDUINO_SAM_DUE)
+#error "Placa errada: este projeto e para o Arduino Due. Escolha 'Arduino Due (Programming Port)' na barra do vMicro, ou abra CampusDC_LCD_Uno / CampusDC_LCD_Mega."
+#endif
 #include "LiquidCrystal.h"     // biblioteca incluida na pasta do projeto (v1.0.7)
 #include "DueFlashStorage.h"   // EEPROM do Due (na flash), incluida na pasta
 

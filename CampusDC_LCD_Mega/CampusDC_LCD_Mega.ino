@@ -47,6 +47,9 @@
    O LCD nao tem acentos: textos escritos sem acentos.
   ============================================================
 */
+#if !defined(__AVR_ATmega2560__)
+#error "Placa errada: este projeto e para o Arduino Mega 2560. Escolha 'Arduino Mega or Mega 2560' na barra do vMicro, ou abra CampusDC_LCD_Uno / CampusDC_LCD_Due."
+#endif
 #include "LiquidCrystal.h"     // biblioteca incluida na pasta do projeto (v1.0.7)
 #include <EEPROM.h>
 

@@ -43,6 +43,9 @@
    O LCD nao tem acentos: textos escritos sem acentos.
   ============================================================
 */
+#if !defined(__AVR_ATmega328P__)
+#error "Placa errada: este projeto e para o Arduino Uno/Nano. Escolha 'Arduino Uno' (ou Nano) na barra do vMicro, ou abra CampusDC_LCD_Mega / CampusDC_LCD_Due."
+#endif
 #include "LiquidCrystal.h"     // biblioteca incluida na pasta do projeto (v1.0.7)
 #include <SoftwareSerial.h>
 #include <EEPROM.h>
