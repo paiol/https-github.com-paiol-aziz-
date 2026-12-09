@@ -16,7 +16,9 @@ em vez do SoftwareSerial no D8.
 
 ## Ligações
 
-LCD: iguais à versão Uno (RS 12, E 11, D4 5, D5 4, D6 3, D7 2) — ver o comentário no início do `.ino`.
+LCD: RS 12, E 11, D4 5, D5 4, D6 3, D7 2 — ver o esquema `ligacoes_LCD_Mega.png`.
+
+![Ligacoes do LCD ao Mega](ligacoes_LCD_Mega.png)
 
 Placa de controlo (ex.: Arduino Due) → Mega:
 
