@@ -1,13 +1,13 @@
 /*
   ============================================================
    Campus DC Natal — DEI / CV Telecom
-   MEGA 2560 COMPLETO: LCD 16x2 + PORTAO + PORTAS DC1 / DC2
+   MEGA 2560 COMPLETO: LCD 16x2 + PORTAO + PORTA DO DC
   ============================================================
    Um so programa no Arduino Mega 2560 (5 V), que junta:
      - mensagens no LCD 1602 e comandos do tablet (EEPROM)
      - botao do portao e fim de curso
-     - controlo de acesso das portas DC1 e DC2: leitor de cartoes
-       RFID RC522, sensor de presenca (PIR) e rele da fechadura
+     - controlo de acesso da porta do DC: leitor de cartoes RFID
+       RC522, sensor de presenca (PIR) e rele da fechadura
    (versao sem painel solar)
    Bibliotecas: LiquidCrystal v1.0.7 (copia na pasta do projeto,
    licenca em LiquidCrystal_LICENSE.txt), EEPROM e SPI (vem com o
@@ -35,19 +35,16 @@
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento mostra ALARME (ativar USAR_FIM_DE_CURSO).
 
-   PORTAS DC1 E DC2 (uma de cada, iguais)
+   PORTA DO DC (1 leitor, 1 rele, 1 sensor de presenca)
    ----------------------------------------------------------
-     Leitor RC522 (alimentar SO com 3,3 V!)   DC1      DC2
-       SDA (SS)                               D53      D49
-       SCK / MOSI / MISO                      D52 / D51 / D50 (comuns)
-       RST                                    D48 (comum)
-       3.3V / GND                             3.3V / GND do Mega
-     Rele da fechadura (IN)                   D30      D32
-     Sensor de presenca PIR (OUT)             D34      D36
+     Leitor RC522 (alimentar SO com 3,3 V!)
+       SDA -> D53   SCK -> D52   MOSI -> D51   MISO -> D50
+       IRQ -> nao ligar   GND -> GND   RST -> D48   3.3V -> 3.3V
+     Rele da fechadura: IN -> D30, VCC -> 5V, GND -> GND
+     Sensor de presenca PIR: OUT -> D34, VCC -> 5V, GND -> GND
      Cartao autorizado -> abre a porta TEMPO_PORTA_MS (5 s).
      Sensor de presenca (do lado de dentro) -> abre para sair.
-     Modulo de rele 5 V: VCC 5V, GND, IN no pino. Fechadura 12 V
-     com fonte propria nos contactos COM/NO do rele.
+     Fechadura 12 V com fonte propria nos contactos COM/NO do rele.
      Sem PIR ligado: USAR_PRESENCA = false (pino solto abre a porta
      sozinho).
 
@@ -56,13 +53,12 @@
      MSG:Feliz Natal|Equipa DEI  -> linha 1 | linha 2 (max 16 cada)
      LIMPAR / LISTA              -> apaga / mostra mensagens guardadas
      ABRIR / FECHAR / ERRO       -> simula o portao (para testar)
-     APRENDER:12                 -> o proximo cartao passado fica
-                                    autorizado (1 = DC1, 2 = DC2,
-                                    12 = as duas portas)
+     APRENDER                    -> o proximo cartao passado fica
+                                    autorizado
      CARTOES                     -> lista os cartoes autorizados
-     ADD:04A1B2C3:12 / DEL:04A1B2C3 -> junta / apaga um cartao
+     ADD:04A1B2C3 / DEL:04A1B2C3    -> junta / apaga um cartao
      APAGAR_CARTOES              -> apaga todos os cartoes
-     ABRIR1 / ABRIR2             -> abre a porta DC1 / DC2
+     ABRIR1                      -> abre a porta do DC
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
    corrente).
@@ -89,13 +85,14 @@ const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
 const unsigned long TEMPO_MOVIMENTO_MS = 3000UL;  // quanto demora a abrir/fechar
 const bool          USAR_FIM_DE_CURSO  = false;   // true se ligar o D24
 
-// ---------- portas DC1 / DC2 (ajustar a montagem real) ----------
-const uint8_t NUM_PORTAS        = 2;
-const char* const NOME_PORTA[NUM_PORTAS] = {"DC1", "DC2"};
-const uint8_t PIN_SS[NUM_PORTAS]       = {53, 49};  // SDA do leitor RC522
-const uint8_t PIN_RFID_RST             = 48;        // RST dos dois leitores
-const uint8_t PIN_RELE[NUM_PORTAS]     = {30, 32};  // IN do modulo de rele
-const uint8_t PIN_PRESENCA[NUM_PORTAS] = {34, 36};  // OUT do sensor PIR
+// ---------- porta do DC (ajustar a montagem real) ----------
+// Para uma segunda porta: NUM_PORTAS = 2 e juntar {.., 49}, {.., 32}, {.., 36}
+const uint8_t NUM_PORTAS        = 1;
+const char* const NOME_PORTA[NUM_PORTAS] = {"DC"};
+const uint8_t PIN_SS[NUM_PORTAS]       = {53};  // SDA do leitor RC522
+const uint8_t PIN_RFID_RST             = 48;    // RST do leitor
+const uint8_t PIN_RELE[NUM_PORTAS]     = {30};  // IN do modulo de rele
+const uint8_t PIN_PRESENCA[NUM_PORTAS] = {34};  // OUT do sensor PIR
 const uint8_t RELE_LIGADO = LOW;       // a maioria dos modulos de rele liga com LOW
 const unsigned long TEMPO_PORTA_MS   = 5000UL;  // quanto tempo a fechadura fica aberta
 const bool          USAR_PRESENCA    = true;    // false se nao houver sensor PIR
@@ -427,7 +424,7 @@ int8_t juntarCartao(const uint8_t* uid, uint8_t len, uint8_t portas) {
 }
 
 void listarCartoes() {
-  if (!numCartoes) { Serial.println(F("Sem cartoes autorizados (use APRENDER:12)")); return; }
+  if (!numCartoes) { Serial.println(F("Sem cartoes autorizados (use APRENDER)")); return; }
   char t[15];
   for (uint8_t i = 0; i < numCartoes; i++) {
     uidTexto(&cart[i][1], cart[i][0], t);
@@ -570,7 +567,7 @@ void tratarAcesso() {
 
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, ERRO,"));
-  Serial.println(F("  APRENDER:12, CARTOES, ADD:UID:12, DEL:UID, APAGAR_CARTOES, ABRIR1, ABRIR2, AJUDA"));
+  Serial.println(F("  APRENDER, CARTOES, ADD:UID, DEL:UID, APAGAR_CARTOES, ABRIR1, AJUDA"));
 }
 
 // comandos das portas; devolve true se o comando era deste grupo
@@ -586,7 +583,7 @@ bool comandoAcesso(const char* m) {
   else if (!strcmp(m, "CARTOES")) listarCartoes();
   else if (!strncmp(m, "ADD:", 4)) {
     len = uidDeTexto(m + 4, uid);
-    if (!len) { Serial.println(F("ERRO: use ADD:04A1B2C3:12")); return true; }
+    if (!len) { Serial.println(F("ERRO: use ADD:04A1B2C3")); return true; }
     const char* sep = strchr(m + 4, ':');
     uint8_t portas = portasDeTexto(sep ? sep + 1 : "");
     if (juntarCartao(uid, len, portas) < 0) Serial.println(F("ERRO: lista de cartoes cheia (20)"));
