@@ -20,6 +20,10 @@ Mesmo programa das versões Uno e Mega, com duas diferenças:
 
 ## Ligações — cuidado com os 3,3 V
 
+![Ligacoes do LCD ao Due](ligacoes_LCD_Due.png)
+
+Esquema completo em `ligacoes_LCD_Due.png`.
+
 LCD: iguais às outras versões (RS 12, E 11, D4 5, D5 4, D6 3, D7 2; VDD e retroiluminação a 5V).
 **O RW (pino 5 do LCD) tem de ir a GND**: assim o LCD só recebe sinais e nunca manda 5 V para o Due.
 
