@@ -18,9 +18,13 @@ Já não é preciso uma segunda placa nem o fio TX → RX: o Mega mede e mostra 
 
 ## Ligações (tudo no Mega)
 
+![Ligacoes do Mega completo](ligacoes_Mega_Completo.png)
+
+Esquema completo em `ligacoes_Mega_Completo.png`.
+
 | Mega | Liga a |
 |---|---|
-| **12, 11, 5, 4, 3, 2** | LCD RS, E, D4, D5, D6, D7 (como em `ligacoes_LCD_Mega.png`) |
+| **12, 11, 5, 4, 3, 2** | LCD RS, E, D4, D5, D6, D7 |
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
 | **A0** | painel solar + através de divisor 10k / 10k |
 | **A1** | bateria + através de divisor 10k / 10k |
