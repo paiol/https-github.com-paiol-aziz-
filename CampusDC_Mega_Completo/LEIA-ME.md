@@ -25,7 +25,10 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 |---|---|
 | **12, 11, 5, 4, 3, 2** | LCD RS, E, D4, D5, D6, D7 |
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
-| **D22** | botão do portão (o outro lado ao GND) |
+| **D22** | botão do portão: abre / fecha (o outro lado ao GND) |
+| **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
+| **D47** | botão parar: para os motores do portão (ao GND) |
+| **D48** | botão mensagem seguinte no LCD (ao GND) |
 | **D24** | fim de curso, opcional (ao GND) — ativar `USAR_FIM_DE_CURSO` |
 | **GND** | preto do leitor **e** −V da fonte de 12 V (GND comum) |
 | **20** | verde (D0) do leitor |
@@ -47,6 +50,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 - `PASSOS_ABRIR = 1024` = 90 graus (4096 = 1 volta). `INTERVALO_PASSO_US` muda a velocidade.
 - Se uma folha rodar ao contrário, trocar `INVERTER_M1` ou `INVERTER_M2`.
 - O fim de curso (D24), se ativado, para os motores e mostra ALARME.
+- O botão **parar** (D47) ou o comando `PARAR` param o portão a meio; um toque no botão do portão (D22) volta a abrir.
 
 ### Porta do DC
 
@@ -71,7 +75,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 |---|---|
 | `MSG:linha1\|linha2` | guarda e mostra uma mensagem (até 3, ficam na EEPROM) |
 | `LIMPAR` / `LISTA` | apaga / lista as mensagens guardadas |
-| `ABRIR` / `FECHAR` / `ERRO` | simula o portão (para testar sem botão) |
+| `ABRIR` / `FECHAR` / `PARAR` / `ERRO` | comanda o portão pelo USB |
 | `APRENDER` | o próximo cartão passado fica autorizado (20 s para o passar) |
 | `CARTOES` | lista os cartões autorizados (até 20, ficam na EEPROM) |
 | `ADD:0010512820` / `DEL:0010512820` | junta / apaga um cartão pelo número |
@@ -88,4 +92,4 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `
 2. vMicro: placa **Arduino Mega or Mega 2560**, porta **COM3** (ou a que aparecer).
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
-Uso de memória: ~17,1 KB de programa (7 %) e ~2 KB de RAM (25 %).
+Uso de memória: ~17,5 KB de programa (7 %) e ~2,1 KB de RAM (26 %).

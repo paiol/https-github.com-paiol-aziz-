@@ -30,8 +30,12 @@
 
    PORTAO
    ----------------------------------------------------------
-     Botao entre D22 e GND: 1 toque abre (A ABRIR -> ABERTO),
-     outro toque fecha (A FECHAR). LED do Mega (D13) = aberto.
+     Botoes (cada um entre o pino e GND):
+       D22 portao: 1 toque abre (A ABRIR -> ABERTO), outro fecha
+       D46 saida : abre a porta do DC por dentro
+       D47 parar : para os motores do portao (toque no D22 continua)
+       D48 msg   : passa logo para a mensagem seguinte no LCD
+     LED do Mega (D13) = portao aberto.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
      2 motores de passo 28BYJ-48 (um por folha do portao), cada um
@@ -72,7 +76,7 @@
    ----------------------------------------------------------
      MSG:Feliz Natal|Equipa DEI  -> linha 1 | linha 2 (max 16 cada)
      LIMPAR / LISTA              -> apaga / mostra mensagens guardadas
-     ABRIR / FECHAR / ERRO       -> simula o portao (para testar)
+     ABRIR / FECHAR / PARAR / ERRO -> comanda o portao
      APRENDER                    -> o proximo cartao passado fica
                                     autorizado
      CARTOES                     -> lista os cartoes autorizados
@@ -99,7 +103,10 @@
 #define ENTRADA Serial1                   // RX1 = D19: entrada extra opcional
 
 // ---------- portao (ajustar a montagem real) ----------
-const uint8_t  PIN_BOTAO    = 22;    // botao para GND
+const uint8_t  PIN_BOTAO    = 22;    // botao do portao, para GND
+const uint8_t  PIN_BT_SAIDA = 46;    // botao de saida da porta do DC, para GND
+const uint8_t  PIN_BT_PARAR = 47;    // botao para parar o portao, para GND
+const uint8_t  PIN_BT_MSG   = 48;    // botao "mensagem seguinte", para GND
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
 // motores de passo 28BYJ-48 + ULN2003 (meio passo)
@@ -133,7 +140,7 @@ const unsigned long TEMPO_APRENDER_MS = 20000UL;
 
 // estados do portao (constantes simples: o IntelliSense do Visual Micro
 // nao gosta de enum nos parametros das funcoes)
-const uint8_t FECHADO = 0, ABRINDO = 1, ABERTO = 2, FECHANDO = 3, ERRO = 4;
+const uint8_t FECHADO = 0, ABRINDO = 1, ABERTO = 2, FECHANDO = 3, ERRO = 4, PARADO = 5;
 uint8_t       estado = FECHADO;
 unsigned long tEstado = 0;
 // ------------------------------------------------------
@@ -269,7 +276,7 @@ void mudarEstado(uint8_t e) {
   tEstado = millis();
   if (e == ABRINDO)  alvoMotor = PASSOS_ABRIR;
   if (e == FECHANDO) alvoMotor = 0;
-  if (e == ERRO)     alvoMotor = posMotor;       // para os motores
+  if (e == ERRO || e == PARADO) alvoMotor = posMotor;  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
   const char* txt = nullptr;
   switch (e) {
@@ -277,25 +284,50 @@ void mudarEstado(uint8_t e) {
     case ABERTO:   txt = "ESTADO:ABERTO";   break;
     case FECHANDO: txt = "ESTADO:FECHANDO"; break;
     case ERRO:     txt = "ESTADO:ERRO";     break;
+    case PARADO:   txt = "ESTADO:PARADO";   break;
     case FECHADO:  break;                   // o LCD volta sozinho ao ciclo
   }
   if (txt) { Serial.println(txt); processar(txt); }
   else Serial.println(F("Portao fechado"));
 }
 
-// botao com anti-ressalto: abre se esta fechado, fecha se esta aberto
-void lerBotao() {
-  static bool ultimo = HIGH, estavel = HIGH;
-  static unsigned long tMuda = 0;
-  bool agora = digitalRead(PIN_BOTAO);
-  if (agora != ultimo) { ultimo = agora; tMuda = millis(); }
-  if (millis() - tMuda > 30 && agora != estavel) {
-    estavel = agora;
-    if (estavel == LOW) {
-      if (estado == FECHADO || estado == ERRO) mudarEstado(ABRINDO);
-      else if (estado == ABERTO)               mudarEstado(FECHANDO);
-    }
+// ---------------- botoes ----------------
+void abrirPorta();
+void saidaPorBotao();
+void mensagemSeguinte();
+
+const uint8_t NUM_BT = 4;
+const uint8_t PIN_BT[NUM_BT] = {PIN_BOTAO, PIN_BT_SAIDA, PIN_BT_PARAR, PIN_BT_MSG};
+bool          btUltimo[NUM_BT], btEstavel[NUM_BT];
+unsigned long btMuda[NUM_BT];
+
+void iniciarBotoes() {
+  for (uint8_t i = 0; i < NUM_BT; i++) {
+    pinMode(PIN_BT[i], INPUT_PULLUP);
+    btUltimo[i] = btEstavel[i] = HIGH;
+    btMuda[i] = 0;
   }
+}
+
+// anti-ressalto: true so no momento em que o botao i e carregado
+bool botaoCarregado(uint8_t i) {
+  bool v = digitalRead(PIN_BT[i]);
+  if (v != btUltimo[i]) { btUltimo[i] = v; btMuda[i] = millis(); }
+  if (millis() - btMuda[i] > 30 && v != btEstavel[i]) {
+    btEstavel[i] = v;
+    return v == LOW;
+  }
+  return false;
+}
+
+void lerBotao() {
+  if (botaoCarregado(0)) {                    // portao: abre se fechado, fecha se aberto
+    if (estado == FECHADO || estado == ERRO || estado == PARADO) mudarEstado(ABRINDO);
+    else if (estado == ABERTO)                                   mudarEstado(FECHANDO);
+  }
+  if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
+  if (botaoCarregado(2) && (estado == ABRINDO || estado == FECHANDO)) mudarEstado(PARADO);
+  if (botaoCarregado(3)) mensagemSeguinte();  // LCD
 }
 
 // ================= LEITOR DE CARTOES WIEGAND =================
@@ -498,6 +530,13 @@ void cartaoLido(uint32_t c) {
   }
 }
 
+// botao de saida (do lado de dentro)
+void saidaPorBotao() {
+  Serial.println(F("SAIDA:DC:BOTAO"));
+  abrirPorta();
+  evento("DC: SAIDA       ", "Ate logo!       ");
+}
+
 // sensor de presenca do lado de dentro
 void presenca() {
   Serial.println(F("PRESENCA:DC"));
@@ -567,7 +606,7 @@ void tratarAcesso() {
 }
 
 void ajuda() {
-  Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, ERRO,"));
+  Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA, AJUDA"));
 }
 
@@ -621,6 +660,7 @@ void processar(const char* m) {
   else if (!strcmp(m, "ESTADO:ABERTO"))   evento("   ABERTO!      ", "Veja os racks   ");
   else if (!strcmp(m, "ESTADO:FECHANDO")) evento("  A FECHAR...   ", "Obrigado!       ");
   else if (!strcmp(m, "ESTADO:ERRO"))     evento("   ALARME!      ", "Pai Natal vem ai");
+  else if (!strcmp(m, "ESTADO:PARADO"))   evento(" PORTAO PARADO  ", "Toque p/ seguir ");
   else if (!strncmp(m, "MSG:", 4)) {
     const char* txt = m + 4;
     const char* sep = strchr(txt, '|');
@@ -640,6 +680,7 @@ void processar(const char* m) {
   else if (!strcmp(m, "ABRIR"))  mudarEstado(ABRINDO);
   else if (!strcmp(m, "FECHAR")) mudarEstado(FECHANDO);
   else if (!strcmp(m, "ERRO"))   mudarEstado(ERRO);
+  else if (!strcmp(m, "PARAR")) { if (estado == ABRINDO || estado == FECHANDO) mudarEstado(PARADO); }
   else if (!strcmp(m, "LIMPAR")) {
     numTab = 0; guardarTab();
     if (msgAtual >= totalMsg()) msgAtual = 0;
@@ -663,11 +704,19 @@ void lerLinha(Stream& s, char* buf, uint8_t tam, uint8_t& pos) {
   }
 }
 
+// botao D48: mostra logo a mensagem seguinte
+void mensagemSeguinte() {
+  emEvento = false;
+  msgAtual = (msgAtual + 1) % totalMsg();
+  mostrarMsg(msgAtual);
+  tMsg = millis();
+}
+
 void setup() {
   Serial.begin(9600);       // USB: tablet / PC
   ENTRADA.begin(9600);      // D19 (RX1): estado vindo da placa de controlo
   lerTab();
-  pinMode(PIN_BOTAO, INPUT_PULLUP);
+  iniciarBotoes();
   pinMode(PIN_FIM, INPUT_PULLUP);
   pinMode(PIN_LED_ABERTO, OUTPUT);
   for (uint8_t k = 0; k < 4; k++) { pinMode(PIN_M1[k], OUTPUT); pinMode(PIN_M2[k], OUTPUT); }
