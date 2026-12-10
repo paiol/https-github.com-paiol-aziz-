@@ -4,7 +4,7 @@ Um só programa para o **Arduino Mega 2560**, que junta:
 
 - `CampusDC_LCD_Mega` — mensagens no LCD 1602, comandos do tablet, EEPROM;
 - botão do portão e fim de curso (opcional);
-- controlo de acesso da **porta do DC**: 1 leitor de cartões RFID RC522, 1 sensor de presença (PIR) e 1 relé da fechadura.
+- controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 sensor de presença (PIR) e 1 relé da fechadura.
 
 Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
@@ -27,10 +27,10 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
 | **D22** | botão do portão (o outro lado ao GND) |
 | **D24** | fim de curso, opcional (ao GND) — ativar `USAR_FIM_DE_CURSO` |
-| **3.3V / GND** | 3.3V e GND do leitor RC522 (**nunca 5 V**) |
-| **52 / 51 / 50** | SCK / MOSI / MISO do leitor |
-| **53** | SDA do leitor |
-| **48** | RST do leitor (o IRQ fica sem ligar) |
+| **GND** | preto do leitor **e** −V da fonte de 12 V (GND comum) |
+| **20** | verde (D0) do leitor |
+| **21** | branco (D1) do leitor |
+| **26 / 28** | azul (LED) / amarelo (BEEP) do leitor — opcional, `USAR_SINAIS_LEITOR` |
 | **30** | IN do módulo de relé da fechadura (VCC 5V, GND) |
 | **34** | OUT do sensor de presença PIR (VCC 5V, GND) |
 | **D19 (RX1)** | opcional: outra placa a enviar `ESTADO:`/`MSG:` |
@@ -41,11 +41,11 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 - Sensor de presença (do lado de dentro) → abre para sair (`PRESENCA_ABRE`).
   Se ainda não houver PIR ligado, pôr `USAR_PRESENCA = false` (um pino solto abre a porta sozinho).
 - A fechadura de 12 V tem fonte própria e liga aos contactos COM/NO do relé.
-- O RC522 é de 3,3 V: é recomendado um conversor de nível 5 V → 3,3 V nos fios 53, 52, 51 e 48.
-  Fios do leitor curtos (menos de 1 m).
-- O leitor é lido por código próprio no `.ino` (só usa a biblioteca SPI, que vem com o Mega).
-- Cartões MIFARE de 13,56 MHz (os que vêm com o RC522). Cartões de 125 kHz não funcionam.
-- Para uma segunda porta mais tarde: `NUM_PORTAS = 2` e pinos 49 (SDA), 32 (relé), 36 (PIR).
+- O vermelho do leitor (+12 V) vai **só** à fonte de 12 V, nunca ao Mega.
+- Antes de ligar D0/D1 ao Mega, medir com o leitor ligado: devem ter ~5 V. Se tiverem 12 V, usar um divisor 10k/4,7k em cada fio.
+- As cores são as habituais dos leitores Wiegand: confirmar na etiqueta do leitor.
+- Funciona com cartões de 125 kHz (EM4100) em formato Wiegand 26 ou 34. O número aparece como está impresso no cartão (ex.: `0010512820`).
+- O leitor é lido por código próprio no `.ino` (sem biblioteca).
 
 ## Comandos pelo USB (tablet ou PC, 9600 baud)
 
@@ -56,12 +56,12 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | `ABRIR` / `FECHAR` / `ERRO` | simula o portão (para testar sem botão) |
 | `APRENDER` | o próximo cartão passado fica autorizado (20 s para o passar) |
 | `CARTOES` | lista os cartões autorizados (até 20, ficam na EEPROM) |
-| `ADD:04A1B2C3` / `DEL:04A1B2C3` | junta / apaga um cartão pelo número |
+| `ADD:0010512820` / `DEL:0010512820` | junta / apaga um cartão pelo número |
 | `APAGAR_CARTOES` | apaga todos os cartões |
 | `ABRIR1` | abre a porta pelo tablet |
 | `AJUDA` | mostra os comandos |
 
-Mensagens enviadas pelo Mega: `ENTRADA:DC:<cartão>`, `NEGADO:DC:<cartão>`, `PRESENCA:DC`, `PORTA:DC:FECHADA`.
+Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `PRESENCA:DC`, `PORTA:DC:FECHADA`.
 
 ## Compilar e carregar
 
@@ -69,4 +69,4 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:<cartão>`, `NEGADO:DC:<cartão>`, `PR
 2. vMicro: placa **Arduino Mega or Mega 2560**, porta **COM3** (ou a que aparecer).
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
-Uso de memória: ~16,7 KB de programa (6 %) e ~2 KB de RAM (25 %).
+Uso de memória: ~15,6 KB de programa (6 %) e ~1,9 KB de RAM (23 %).
