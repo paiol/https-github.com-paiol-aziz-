@@ -66,7 +66,7 @@
 #define ENTRADA Serial1                   // RX1 = D19: entrada extra opcional
 
 // ---------- painel solar e portao (ajustar a montagem real) ----------
-const bool     TEM_PAINEL   = true;  // false: nao mede nem mostra o ecra solar
+const bool     TEM_PAINEL   = false; // true quando o painel e a bateria estiverem ligados (A0/A1)
 const uint8_t  PIN_PAINEL   = A0;
 const uint8_t  PIN_BATERIA  = A1;
 const uint8_t  PIN_BOTAO    = 22;    // botao para GND

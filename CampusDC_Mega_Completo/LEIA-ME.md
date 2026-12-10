@@ -33,7 +33,12 @@ Esquema completo em `ligacoes_Mega_Completo.png`.
 | **D19 (RX1)** | opcional: outra placa a enviar `ESTADO:`/`SOLAR:`/`MSG:` |
 
 O − do painel e o − da bateria ligam ao GND do Mega.
-Sem painel ligado, ponha `TEM_PAINEL = false` no início do `.ino`.
+
+**Sem painel solar (configuração atual):** o programa vem com `TEM_PAINEL = false`, por isso não
+mede o A0/A1 nem mostra o ecrã solar. Esquema só com LCD e portão: `ligacoes_Mega_Completo_sem_painel.png`.
+Quando ligar o painel e a bateria, mude para `TEM_PAINEL = true`.
+
+![Ligacoes sem painel](ligacoes_Mega_Completo_sem_painel.png)
 
 ## Comandos pelo USB (tablet ou PC, 9600 baud)
 
