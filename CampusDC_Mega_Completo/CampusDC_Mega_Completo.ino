@@ -65,15 +65,13 @@
      Fecha sozinha FECHO_AUTO_MS (30 s) depois de deixar de haver
      movimento. Se aparecer alguem a fechar, volta a abrir.
 
-   TORRE (ARVORE DE NATAL) E VENTOINHAS AC
+   TORRE (ARVORE DE NATAL)
    ----------------------------------------------------------
      LEDs da torre (cada um com resistencia de 220 ohm ao GND):
        D6, D7, D8, D9 = arvore (de baixo para cima), D10 = estrela
        Normal: cintilam. A abrir/fechar: luz a subir. Aberta:
        acesas. Cartao aceite: piscam. Alarme: estrela a piscar.
-     Ventoinhas das unidades AC exteriores: D32 -> modulo MOSFET
-       (ou transistor) que liga as ventoinhas (5 V ou 12 V, fonte
-       propria). Rodam com a maquete aberta.
+     Paineis solares e unidades AC da maquete sao so ilustrativos.
 
    PORTA DO DC (1 leitor, 1 rele, 1 sensor de presenca)
    ----------------------------------------------------------
@@ -154,10 +152,9 @@ const bool     USAR_PIR_MAQUETE   = true;     // 2.o PIR, virado para os visitan
 const uint8_t  PIN_PIR_MAQUETE    = 35;
 const bool     FECHO_AUTOMATICO   = true;
 const unsigned long FECHO_AUTO_MS = 30000UL;  // fecha 30 s depois do ultimo movimento
-// torre (arvore de Natal) e ventoinhas das unidades AC
+// torre (arvore de Natal)
 const uint8_t  PIN_TORRE[4] = {6, 7, 8, 9};   // LEDs da arvore (PWM), de baixo para cima
 const uint8_t  PIN_ESTRELA  = 10;             // LED da estrela (PWM)
-const uint8_t  PIN_VENT     = 32;             // modulo MOSFET das ventoinhas AC
 const bool          USAR_FIM_DE_CURSO  = false;   // true se ligar o D24
 
 // ---------- porta do DC (ajustar a montagem real) ----------
@@ -406,7 +403,7 @@ void lerBotao() {
   if (botaoCarregado(3)) mensagemSeguinte();  // LCD
 }
 
-// ================= TORRE, VENTOINHAS E ABERTURA AUTOMATICA =================
+// ================= TORRE E ABERTURA AUTOMATICA =================
 unsigned long tFesta = 0, tAlarmeTorre = 0, tUltimoMovimento = 0;
 
 void torreFesta()  { tFesta = millis(); }        // cartao aceite: tudo a piscar
@@ -449,10 +446,6 @@ void atualizarTorre() {
   analogWrite(PIN_ESTRELA, estrelaB);
 }
 
-void atualizarVentoinhas() {
-  digitalWrite(PIN_VENT, (estado == ABRINDO || estado == ABERTO) ? HIGH : LOW);
-}
-
 // abre a maquete sozinha (cartao ou visitante)
 void abrirMaqueteAuto(const char* porque) {
   tUltimoMovimento = millis();
@@ -482,8 +475,6 @@ void tratarAutomatico() {
 void iniciarTorre() {
   for (uint8_t i = 0; i < 4; i++) pinMode(PIN_TORRE[i], OUTPUT);
   pinMode(PIN_ESTRELA, OUTPUT);
-  pinMode(PIN_VENT, OUTPUT);
-  digitalWrite(PIN_VENT, LOW);
   pinMode(PIN_PIR_MAQUETE, INPUT);
 }
 
@@ -925,7 +916,6 @@ void loop() {
   tratarAcesso();
   tratarAutomatico();
   atualizarTorre();
-  atualizarVentoinhas();
 
   // motores do portao e fim do movimento
   moverPortao();

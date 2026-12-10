@@ -1,10 +1,11 @@
-# Campus DC Natal — Mega 2560 completo (LCD, abertura da maquete, porta do DC, torre e ventoinhas)
+# Campus DC Natal — Mega 2560 completo (LCD, abertura da maquete, porta do DC e torre)
 
 Um só programa para o **Arduino Mega 2560**, que junta:
 
 - `CampusDC_LCD_Mega` — mensagens no LCD 1602, comandos do tablet, EEPROM;
 - abertura da maquete pelo corredor com **2 motores de passo 28BYJ-48** (um por metade), calibrada em mm, **automática** (cartão ou visitante) e com botões;
-- **LEDs na torre** (árvore de Natal + estrela) e **ventoinhas** nas unidades AC exteriores;
+- **LEDs na torre** (árvore de Natal + estrela);
+- painéis solares e unidades AC da maquete são só ilustrativos (sem ligações).
 - controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 sensor de presença (PIR), 1 relé da fechadura e 1 micro-interruptor como contacto da porta.
 
 Esta versão **não tem painel solar** (todo o código do painel foi retirado).
@@ -43,7 +44,6 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **35** | OUT do 2.º sensor de presença (visitantes): abre a maquete sozinha |
 | **6, 7, 8, 9** | LEDs da torre, de baixo para cima (cada um com 220 Ω ao GND) |
 | **10** | LED da estrela (220 Ω ao GND) |
-| **32** | SIG do módulo MOSFET das ventoinhas AC (ventoinhas na fonte própria) |
 | **D19 (RX1)** | opcional: outra placa a enviar `ESTADO:`/`MSG:` |
 
 ### Abertura automática da maquete
@@ -65,10 +65,9 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 Os valores ficam na EEPROM. Passos = mm × 4096 ÷ (3,14 × diâmetro do carreto).
 Com 12 mm de carreto e 60 mm de abertura: 6519 passos, ~13 s.
 
-### Torre e ventoinhas
+### Torre
 
 - Torre normal: LEDs a cintilar; a abrir/fechar: luz a subir/descer; aberta: acesos; cartão aceite: piscam; alarme: estrela a piscar.
-- Ventoinhas das unidades AC: rodam com a maquete a abrir ou aberta (módulo MOSFET no D32).
 
 ### Portão com 2 motores
 
@@ -121,4 +120,4 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `
 2. vMicro: placa **Arduino Mega or Mega 2560**, porta **COM3** (ou a que aparecer).
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
-Uso de memória: ~23,5 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
+Uso de memória: ~23,4 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
