@@ -1,12 +1,12 @@
 /*
   ============================================================
    Campus DC Natal — DEI / CV Telecom
-   MEGA 2560 COMPLETO: LCD 16x2 + PAINEL SOLAR + PORTAO
+   MEGA 2560 COMPLETO: LCD 16x2 + PORTAO
   ============================================================
    Um so programa no Arduino Mega 2560 (5 V), que junta:
-     - CampusDC_LCD_Mega   (mensagens no LCD 1602, tablet, EEPROM)
-     - CampusDC_Mega_Envio (painel solar, bateria, botao do portao)
-   Ja nao e preciso uma segunda placa nem o fio TX -> RX.
+     - mensagens no LCD 1602 e comandos do tablet (EEPROM)
+     - botao do portao e fim de curso
+   (versao sem painel solar)
    Bibliotecas: LiquidCrystal v1.0.7 (copia na pasta do projeto,
    licenca em LiquidCrystal_LICENSE.txt) e EEPROM (vem com o Mega).
 
@@ -24,18 +24,6 @@
     8 D1  -> (nao ligar)
    Se nao aparecer nada, rodar o potenciometro (contraste).
 
-   PAINEL SOLAR E BATERIA (divisor 10k / 10k cada, mede ate 10 V)
-   ----------------------------------------------------------
-     + do painel  --[10k]--+--> A0     + da bateria --[10k]--+--> A1
-                           |                                 |
-                         [10k]                             [10k]
-                           |                                 |
-                          GND                               GND
-     O - do painel e o - da bateria ligam ao GND do Mega.
-     O LCD mostra um ecra proprio no ciclo, ex.:
-       Sol 5,2V FORTE
-       Bat 3,9V  75%
-
    PORTAO
    ----------------------------------------------------------
      Botao entre D22 e GND: 1 toque abre (A ABRIR -> ABERTO),
@@ -47,12 +35,11 @@
    ----------------------------------------------------------
      MSG:Feliz Natal|Equipa DEI  -> linha 1 | linha 2 (max 16 cada)
      LIMPAR / LISTA              -> apaga / mostra mensagens guardadas
-     SOLAR                       -> mostra os dados do painel solar
      ABRIR / FECHAR / ERRO       -> simula o portao (para testar)
    Guarda ate 3 mensagens na EEPROM (ficam mesmo sem corrente).
 
    ENTRADA EXTRA (opcional): Serial1, RX1 = D19, 9600 baud. Outra
-   placa pode enviar as mesmas linhas (ESTADO:..., SOLAR:..., MSG:...).
+   placa pode enviar as mesmas linhas (ESTADO:..., MSG:...).
    Due -> D19 liga direto (3,3 V); nunca ligar 5 V do Mega ao Due.
    O LCD nao tem acentos: textos escritos sem acentos.
   ============================================================
@@ -65,23 +52,10 @@
 
 #define ENTRADA Serial1                   // RX1 = D19: entrada extra opcional
 
-// ---------- painel solar e portao (ajustar a montagem real) ----------
-const bool     TEM_PAINEL   = false; // true quando o painel e a bateria estiverem ligados (A0/A1)
-const uint8_t  PIN_PAINEL   = A0;
-const uint8_t  PIN_BATERIA  = A1;
+// ---------- portao (ajustar a montagem real) ----------
 const uint8_t  PIN_BOTAO    = 22;    // botao para GND
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
-
-const uint8_t  DIV_PAINEL   = 2;     // divisor 10k/10k -> tensao real = 2 x pino
-const uint8_t  DIV_BATERIA  = 2;
-const uint16_t VREF_MV      = 5000;  // referencia do ADC do Mega (5 V)
-const uint16_t BAT_VAZIA_MV = 3300;  // 0 %   (bateria de litio 1 celula)
-const uint16_t BAT_CHEIA_MV = 4200;  // 100 %
-const uint16_t SOL_FORTE_MV = 4500;  // acima disto: FORTE
-const uint16_t SOL_FRACO_MV = 1000;  // acima disto: FRACO; abaixo: NOITE
-
-const unsigned long PERIODO_SOLAR_MS   = 5000UL;
 const unsigned long TEMPO_MOVIMENTO_MS = 3000UL;  // quanto demora a abrir/fechar
 const bool          USAR_FIM_DE_CURSO  = false;   // true se ligar o D24
 
@@ -89,8 +63,8 @@ const bool          USAR_FIM_DE_CURSO  = false;   // true se ligar o D24
 // nao gosta de enum nos parametros das funcoes)
 const uint8_t FECHADO = 0, ABRINDO = 1, ABERTO = 2, FECHANDO = 3, ERRO = 4;
 uint8_t       estado = FECHADO;
-unsigned long tEstado = 0, tSolar = 0;
-// ---------------------------------------------------------------------
+unsigned long tEstado = 0;
+// ------------------------------------------------------
 
 LiquidCrystal lcd(12, 11, 5, 4, 3, 2);   // RS, E, D4, D5, D6, D7
 
@@ -147,23 +121,8 @@ void preencher(char* dst, const char* src, uint8_t n) {
   dst[16] = 0;
 }
 
-// Painel solar (medido aqui no A0/A1, ou vindo pelo Serial1)
-bool         temSolar = false;
-unsigned int solPainel = 0, solBat = 0;
-uint8_t      solPct = 0;
-char         solNivel = 'N';
-
-void textoSolar(char* l1, char* l2) {
-  const char* nv = (solNivel == 'F') ? "FORTE" : (solNivel == 'R') ? "FRACO" : "NOITE";
-  char a[24], b[24];                    // folga; preencher() corta a 16
-  snprintf(a, sizeof(a), "Sol %u,%uV %s", solPainel / 1000, (solPainel % 1000) / 100, nv);
-  snprintf(b, sizeof(b), "Bat %u,%uV  %u%%", solBat / 1000, (solBat % 1000) / 100, solPct);
-  preencher(l1, a, 16);
-  preencher(l2, b, 16);
-}
-
-// numero de ecras no ciclo: fixos + solar + tablet
-uint8_t totalMsg() { return NUM_MSG + (temSolar ? 1 : 0) + numTab; }
+// numero de ecras no ciclo: fixos + tablet
+uint8_t totalMsg() { return NUM_MSG + numTab; }
 
 uint8_t       msgAtual = 0;
 unsigned long tMsg = 0, tEvento = 0;
@@ -178,12 +137,8 @@ void mostrar(const char* l1, const char* l2) {
 }
 
 void mostrarMsg(uint8_t n) {
-  if (n >= NUM_MSG) {
+  if (n >= NUM_MSG) {                  // mensagens do tablet
     uint8_t k = n - NUM_MSG;
-    if (temSolar) {
-      if (k == 0) { char l1[17], l2[17]; textoSolar(l1, l2); mostrar(l1, l2); return; }
-      k--;
-    }
     if (k < numTab) mostrar(tab[k][0], tab[k][1]);
     return;
   }
@@ -200,28 +155,6 @@ void evento(const char* l1, const char* l2) {
   mostrar(l1, l2);
   emEvento = true;
   tEvento = millis();
-}
-
-// ---------------- painel solar ----------------
-// le um pino analogico (media de 16 leituras) e devolve mV reais
-uint16_t lerMv(uint8_t pino, uint8_t divisor) {
-  uint32_t soma = 0;
-  for (uint8_t i = 0; i < 16; i++) soma += analogRead(pino);
-  return (uint16_t)((soma * VREF_MV * divisor) / (16UL * 1023UL));
-}
-
-uint8_t percentagem(uint16_t mv) {
-  if (mv <= BAT_VAZIA_MV) return 0;
-  if (mv >= BAT_CHEIA_MV) return 100;
-  return (uint8_t)(((uint32_t)(mv - BAT_VAZIA_MV) * 100UL) / (BAT_CHEIA_MV - BAT_VAZIA_MV));
-}
-
-void atualizarSolar() {
-  solPainel = lerMv(PIN_PAINEL, DIV_PAINEL);
-  solBat    = lerMv(PIN_BATERIA, DIV_BATERIA);
-  solPct    = percentagem(solBat);
-  solNivel  = (solPainel >= SOL_FORTE_MV) ? 'F' : (solPainel >= SOL_FRACO_MV) ? 'R' : 'N';
-  temSolar  = true;
 }
 
 // ---------------- portao ----------------
@@ -279,19 +212,6 @@ void processar(const char* m) {
     Serial.print(F("OK, guardada: ")); Serial.print(tab[i][0]); Serial.print('|'); Serial.println(tab[i][1]);
     evento(tab[i][0], tab[i][1]);
   }
-  else if (!strncmp(m, "SOLAR:", 6)) {
-    const char* p = m + 6;
-    solPainel = (unsigned int)atol(p);
-    p = strchr(p, ','); if (!p) return; solBat = (unsigned int)atol(++p);
-    p = strchr(p, ','); if (!p) return; solPct = (uint8_t)atoi(++p);
-    p = strchr(p, ','); if (!p) return; solNivel = *(++p);
-    temSolar = true;
-  }
-  else if (!strcmp(m, "SOLAR")) {
-    if (!temSolar) { Serial.println(F("Sem dados do painel solar")); return; }
-    char l1[17], l2[17]; textoSolar(l1, l2);
-    Serial.println(l1); Serial.println(l2);
-  }
   else if (!strcmp(m, "ABRIR"))  mudarEstado(ABRINDO);
   else if (!strcmp(m, "FECHAR")) mudarEstado(FECHANDO);
   else if (!strcmp(m, "ERRO"))   mudarEstado(ERRO);
@@ -325,10 +245,8 @@ void setup() {
   pinMode(PIN_BOTAO, INPUT_PULLUP);
   pinMode(PIN_FIM, INPUT_PULLUP);
   pinMode(PIN_LED_ABERTO, OUTPUT);
-  if (TEM_PAINEL) atualizarSolar();
-  tSolar = millis();
   Serial.println(F("Campus DC Natal (Mega completo)"));
-  Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, SOLAR, ABRIR, FECHAR, ERRO"));
+  Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, ERRO"));
   lcd.begin(16, 2);
   lcd.createChar(0, arvTopo);
   lcd.createChar(1, estrela);
@@ -348,12 +266,6 @@ void loop() {
   // alarme: fim de curso ativo durante o movimento
   if (USAR_FIM_DE_CURSO && (estado == ABRINDO || estado == FECHANDO) && digitalRead(PIN_FIM) == LOW)
     mudarEstado(ERRO);
-
-  // painel solar a cada 5 s
-  if (TEM_PAINEL && agora - tSolar >= PERIODO_SOLAR_MS) {
-    tSolar = agora;
-    atualizarSolar();
-  }
 
   if (emEvento && agora - tEvento > DURACAO_EVENTO_MS) {
     emEvento = false;
