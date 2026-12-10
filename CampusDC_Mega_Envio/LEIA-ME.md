@@ -14,6 +14,10 @@ Se o LCD estiver no próprio Mega (`CampusDC_LCD_Mega`), este programa não é u
 
 ## Ligações
 
+![Ligacoes do Mega de envio](ligacoes_Mega_Envio.png)
+
+Esquema completo em `ligacoes_Mega_Envio.png`.
+
 | Mega | Liga a |
 |---|---|
 | **TX1 (D18)** | Uno/Nano **D8** (fio direto) — ou Due **D19** através do divisor 1k / 2k |
