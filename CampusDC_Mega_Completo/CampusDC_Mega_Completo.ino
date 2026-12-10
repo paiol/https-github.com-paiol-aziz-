@@ -46,7 +46,34 @@
        etiqueta: 5V ou 12V) e - tambem ao GND do Mega. Nao
        alimentar os motores pelo 5V do Mega (corrente a mais).
      Ligar o Mega com o portao FECHADO (e a posicao de partida).
-     Ajustar PASSOS_ABRIR (4096 = 1 volta; 1024 = 90 graus).
+     Na maquete o "portao" e a abertura pelo corredor: cada motor
+     afasta uma metade (modulo A / modulo B) com carreto e
+     cremalheira (ou correia).
+
+   CALIBRAR A ABERTURA EM MM
+   ----------------------------------------------------------
+     ABERTURA_MM = quanto cada metade se afasta; DIAMETRO_CARRETO_MM
+     = diametro do carreto no eixo do motor. Pelo USB (fica na
+     EEPROM): ABERTURA:60, CARRETO:12, CAL (mostra os valores),
+     MOVER:5 / MOVER:-5 (anda 5 mm, para acertar), ZERO (posicao
+     atual = fechada).
+
+   ABERTURA AUTOMATICA
+   ----------------------------------------------------------
+     Abre sozinha com um cartao autorizado e quando o 2.o sensor
+     de presenca (PIR dos visitantes, OUT -> D35) ve alguem.
+     Fecha sozinha FECHO_AUTO_MS (30 s) depois de deixar de haver
+     movimento. Se aparecer alguem a fechar, volta a abrir.
+
+   TORRE (ARVORE DE NATAL) E VENTOINHAS AC
+   ----------------------------------------------------------
+     LEDs da torre (cada um com resistencia de 220 ohm ao GND):
+       D6, D7, D8, D9 = arvore (de baixo para cima), D10 = estrela
+       Normal: cintilam. A abrir/fechar: luz a subir. Aberta:
+       acesas. Cartao aceite: piscam. Alarme: estrela a piscar.
+     Ventoinhas das unidades AC exteriores: D32 -> modulo MOSFET
+       (ou transistor) que liga as ventoinhas (5 V ou 12 V, fonte
+       propria). Rodam com a maquete aberta.
 
    PORTA DO DC (1 leitor, 1 rele, 1 sensor de presenca)
    ----------------------------------------------------------
@@ -84,6 +111,8 @@
      APAGAR_CARTOES              -> apaga todos os cartoes
      ABRIR1                      -> abre a porta do DC
      PORTA                       -> estado da porta e da fechadura
+     ABERTURA:60 / CARRETO:12    -> calibrar a abertura em mm
+     CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
    corrente).
@@ -112,10 +141,23 @@ const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
 // motores de passo 28BYJ-48 + ULN2003 (meio passo)
 const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // IN1..IN4 do motor 1
 const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // IN1..IN4 do motor 2
-const long     PASSOS_ABRIR = 1024;           // 1024 meios passos = 90 graus
+// abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
+const float    ABERTURA_MM = 60.0;            // quanto cada metade se afasta
+const float    DIAMETRO_CARRETO_MM = 12.0;    // carreto no eixo do motor
+const float    PASSOS_POR_VOLTA = 4096.0;     // 28BYJ-48 em meio passo
 const unsigned long INTERVALO_PASSO_US = 2000UL;  // menor = mais rapido (min. ~1200)
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
+// abertura automatica
+const bool     ABRIR_COM_CARTAO   = true;     // cartao autorizado abre a maquete
+const bool     USAR_PIR_MAQUETE   = true;     // 2.o PIR, virado para os visitantes
+const uint8_t  PIN_PIR_MAQUETE    = 35;
+const bool     FECHO_AUTOMATICO   = true;
+const unsigned long FECHO_AUTO_MS = 30000UL;  // fecha 30 s depois do ultimo movimento
+// torre (arvore de Natal) e ventoinhas das unidades AC
+const uint8_t  PIN_TORRE[4] = {6, 7, 8, 9};   // LEDs da arvore (PWM), de baixo para cima
+const uint8_t  PIN_ESTRELA  = 10;             // LED da estrela (PWM)
+const uint8_t  PIN_VENT     = 32;             // modulo MOSFET das ventoinhas AC
 const bool          USAR_FIM_DE_CURSO  = false;   // true se ligar o D24
 
 // ---------- porta do DC (ajustar a montagem real) ----------
@@ -238,7 +280,41 @@ void evento(const char* l1, const char* l2) {
 
 // ---------------- motores do portao ----------------
 const uint8_t MEIO_PASSO[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
-long          posMotor = 0;     // 0 = fechado, PASSOS_ABRIR = aberto
+long          posMotor = 0;     // 0 = fechado, passosAbrir = aberto
+float         aberturaMm = ABERTURA_MM, carretoMm = DIAMETRO_CARRETO_MM;
+long          passosAbrir = 0;
+const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
+const uint8_t MAGIC_CAL = 0x6C;
+
+float passosPorMm() { return PASSOS_POR_VOLTA / (PI * carretoMm); }
+
+void calcularPassos() { passosAbrir = lround(aberturaMm * passosPorMm()); }
+
+void lerCal() {
+  if (EEPROM.read(EE_CAL) == MAGIC_CAL) {
+    EEPROM.get(EE_CAL + 1, aberturaMm);
+    EEPROM.get(EE_CAL + 5, carretoMm);
+    if (!(aberturaMm > 0 && aberturaMm < 1000)) aberturaMm = ABERTURA_MM;
+    if (!(carretoMm > 1 && carretoMm < 200))    carretoMm = DIAMETRO_CARRETO_MM;
+  }
+  calcularPassos();
+}
+
+void guardarCal() {
+  EEPROM.update(EE_CAL, MAGIC_CAL);
+  EEPROM.put(EE_CAL + 1, aberturaMm);
+  EEPROM.put(EE_CAL + 5, carretoMm);
+  calcularPassos();
+}
+
+void mostrarCal() {
+  Serial.print(F("Abertura: ")); Serial.print(aberturaMm, 1);
+  Serial.print(F(" mm, carreto: ")); Serial.print(carretoMm, 1);
+  Serial.print(F(" mm -> ")); Serial.print(passosPorMm(), 1);
+  Serial.print(F(" passos/mm, ")); Serial.print(passosAbrir);
+  Serial.print(F(" passos, ~")); Serial.print(passosAbrir * (INTERVALO_PASSO_US / 1000.0) / 1000.0, 1);
+  Serial.print(F(" s. Posicao: ")); Serial.print(posMotor / passosPorMm(), 1); Serial.println(F(" mm"));
+}
 long          alvoMotor = 0;
 unsigned long tPasso = 0;
 bool          bobinasLigadas = false;
@@ -274,7 +350,7 @@ void processar(const char* m);
 void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
-  if (e == ABRINDO)  alvoMotor = PASSOS_ABRIR;
+  if (e == ABRINDO)  alvoMotor = passosAbrir;
   if (e == FECHANDO) alvoMotor = 0;
   if (e == ERRO || e == PARADO) alvoMotor = posMotor;  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
@@ -328,6 +404,87 @@ void lerBotao() {
   if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
   if (botaoCarregado(2) && (estado == ABRINDO || estado == FECHANDO)) mudarEstado(PARADO);
   if (botaoCarregado(3)) mensagemSeguinte();  // LCD
+}
+
+// ================= TORRE, VENTOINHAS E ABERTURA AUTOMATICA =================
+unsigned long tFesta = 0, tAlarmeTorre = 0, tUltimoMovimento = 0;
+
+void torreFesta()  { tFesta = millis(); }        // cartao aceite: tudo a piscar
+void torreAlarme() { tAlarmeTorre = millis(); }  // alarme: estrela a piscar
+
+// onda triangular 0..255 com gama (brilho mais natural)
+uint8_t onda(unsigned long t, uint16_t periodo, uint16_t desvio) {
+  uint16_t f = (uint16_t)((t + desvio) % periodo);
+  uint16_t v = (uint32_t)f * 510 / periodo;
+  if (v > 255) v = 510 - v;
+  return (uint8_t)((v * v) / 255);
+}
+
+void atualizarTorre() {
+  static unsigned long tAtual = 0;
+  unsigned long t = millis();
+  if (t - tAtual < 20) return;              // 50 vezes por segundo chega
+  tAtual = t;
+  uint8_t b[4], estrelaB;
+  if (tAlarmeTorre && t - tAlarmeTorre < 5000) {          // alarme
+    for (uint8_t i = 0; i < 4; i++) b[i] = 0;
+    estrelaB = ((t / 150) % 2) ? 255 : 0;
+  } else if (tFesta && t - tFesta < 2000) {                // cartao aceite
+    uint8_t v = ((t / 200) % 2) ? 255 : 0;
+    for (uint8_t i = 0; i < 4; i++) b[i] = v;
+    estrelaB = 255;
+  } else if (estado == ABRINDO || estado == FECHANDO) {    // luz a subir / descer
+    uint8_t p = (t / 120) % 4;
+    if (estado == FECHANDO) p = 3 - p;
+    for (uint8_t i = 0; i < 4; i++) b[i] = (i == p) ? 255 : 15;
+    estrelaB = 255;
+  } else if (estado == ABERTO) {                           // aberta: acesas
+    for (uint8_t i = 0; i < 4; i++) b[i] = 200;
+    estrelaB = 128 + onda(t, 800, 0) / 2;
+  } else {                                                 // normal: cintilar
+    for (uint8_t i = 0; i < 4; i++) b[i] = 10 + onda(t, 2400 + i * 370, i * 600) * 3 / 4;
+    estrelaB = 60 + onda(t, 3000, 0) * 3 / 4;
+  }
+  for (uint8_t i = 0; i < 4; i++) analogWrite(PIN_TORRE[i], b[i]);
+  analogWrite(PIN_ESTRELA, estrelaB);
+}
+
+void atualizarVentoinhas() {
+  digitalWrite(PIN_VENT, (estado == ABRINDO || estado == ABERTO) ? HIGH : LOW);
+}
+
+// abre a maquete sozinha (cartao ou visitante)
+void abrirMaqueteAuto(const char* porque) {
+  tUltimoMovimento = millis();
+  if (estado == FECHADO || estado == FECHANDO) {
+    Serial.print(F("ABERTURA AUTOMATICA: ")); Serial.println(porque);
+    mudarEstado(ABRINDO);
+  }
+}
+
+void tratarAutomatico() {
+  static bool pirAnt = false;
+  unsigned long agora = millis();
+  if (USAR_PIR_MAQUETE && agora > AQUECER_PIR_MS) {
+    bool v = digitalRead(PIN_PIR_MAQUETE) == HIGH;
+    if (v) tUltimoMovimento = agora;           // enquanto ha movimento nao fecha
+    if (v && !pirAnt) abrirMaqueteAuto("visitante");
+    pirAnt = v;
+  }
+  // fecha sozinha depois de FECHO_AUTO_MS sem movimento
+  if (FECHO_AUTOMATICO && estado == ABERTO && agora - tUltimoMovimento > FECHO_AUTO_MS &&
+      agora - tEstado > FECHO_AUTO_MS) {
+    Serial.println(F("FECHO AUTOMATICO"));
+    mudarEstado(FECHANDO);
+  }
+}
+
+void iniciarTorre() {
+  for (uint8_t i = 0; i < 4; i++) pinMode(PIN_TORRE[i], OUTPUT);
+  pinMode(PIN_ESTRELA, OUTPUT);
+  pinMode(PIN_VENT, OUTPUT);
+  digitalWrite(PIN_VENT, LOW);
+  pinMode(PIN_PIR_MAQUETE, INPUT);
 }
 
 // ================= LEITOR DE CARTOES WIEGAND =================
@@ -474,6 +631,7 @@ void tratarContacto() {
       else {
         Serial.println(F("ALARME:DC:PORTA FORCADA"));
         evento("DC: ALARME!     ", "Porta forcada!  ");
+        torreAlarme();
       }
     } else {                                               // fechou
       Serial.println(F("PORTA:DC:FECHADA"));
@@ -523,10 +681,13 @@ void cartaoLido(uint32_t c) {
     snprintf(l2, sizeof(l2), "Cartao n.%d", i + 1);
     evento("DC: ENTRADA OK  ", l2);
     sinalLeitor(true);
+    torreFesta();
+    if (ABRIR_COM_CARTAO) abrirMaqueteAuto("cartao");
   } else {
     Serial.print(F("NEGADO:DC:")); Serial.println(t);
     evento("DC: NEGADO      ", t);
     sinalLeitor(false);
+    torreAlarme();
   }
 }
 
@@ -607,7 +768,8 @@ void tratarAcesso() {
 
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
-  Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA, AJUDA"));
+  Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
+  Serial.println(F("  ABERTURA:60, CARRETO:12, CAL, MOVER:5, ZERO, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -649,6 +811,27 @@ bool comandoAcesso(const char* m) {
     evento("DC: ABERTA      ", "pelo tablet     ");
   }
   else if (!strcmp(m, "PORTA")) estadoPorta();
+  else if (!strncmp(m, "ABERTURA:", 9) || !strncmp(m, "CARRETO:", 8)) {
+    bool ab = m[0] == 'A';
+    float v = atof(m + (ab ? 9 : 8));
+    if (v <= 0 || v > (ab ? 999 : 199)) { Serial.println(F("ERRO: valor em mm, ex. ABERTURA:60 ou CARRETO:12")); return true; }
+    if (estado != FECHADO) { Serial.println(F("ERRO: feche a maquete primeiro (FECHAR)")); return true; }
+    if (ab) aberturaMm = v; else carretoMm = v;
+    guardarCal();
+    Serial.print(F("OK, ")); mostrarCal();
+  }
+  else if (!strcmp(m, "CAL")) mostrarCal();
+  else if (!strncmp(m, "MOVER:", 6)) {        // acerto fino da posicao
+    if (estado == ABRINDO || estado == FECHANDO) { Serial.println(F("ERRO: espere que pare")); return true; }
+    alvoMotor = posMotor + lround(atof(m + 6) * passosPorMm());
+    Serial.println(F("OK, a mover"));
+  }
+  else if (!strcmp(m, "ZERO")) {              // posicao atual = fechada
+    posMotor = alvoMotor = 0;
+    estado = FECHADO;
+    digitalWrite(PIN_LED_ABERTO, LOW);
+    Serial.println(F("OK, posicao atual = fechada"));
+  }
   else if (!strcmp(m, "AJUDA")) ajuda();
   else return false;
   return true;
@@ -722,6 +905,9 @@ void setup() {
   for (uint8_t k = 0; k < 4; k++) { pinMode(PIN_M1[k], OUTPUT); pinMode(PIN_M2[k], OUTPUT); }
   bobinas(false);
   Serial.println(F("Campus DC Natal (Mega completo)"));
+  lerCal();
+  mostrarCal();
+  iniciarTorre();
   iniciarAcesso();
   ajuda();
   lcd.begin(16, 2);
@@ -737,6 +923,9 @@ void loop() {
   lerLinha(ENTRADA, bufM, sizeof(bufM), posM);
   lerBotao();
   tratarAcesso();
+  tratarAutomatico();
+  atualizarTorre();
+  atualizarVentoinhas();
 
   // motores do portao e fim do movimento
   moverPortao();
