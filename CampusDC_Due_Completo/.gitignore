@@ -1,0 +1,7 @@
+.vs/
+__vm/
+Debug/
+Release/
+x86/
+*.vcxproj.user
+*.suo

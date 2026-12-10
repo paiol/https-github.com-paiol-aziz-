@@ -53,7 +53,7 @@ const uint8_t PIN_PAINEL   = A0;
 const uint8_t PIN_BATERIA  = A1;
 const uint8_t PIN_BOTAO    = 22;    // botao para GND
 const uint8_t PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
-const uint8_t PIN_LED      = LED_BUILTIN;
+const uint8_t PIN_LED_ABERTO      = LED_BUILTIN;
 
 const uint8_t  DIV_PAINEL  = 2;     // divisor 10k/10k -> tensao real = 2 x pino
 const uint8_t  DIV_BATERIA = 2;
@@ -118,7 +118,7 @@ void mudarEstado(Estado e) {
   }
   if (txt) { LCD.println(txt); Serial.print(F("Enviado: ")); Serial.println(txt); }
   else Serial.println(F("Portao fechado"));
-  digitalWrite(PIN_LED, (e == ABERTO) ? HIGH : LOW);
+  digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
 }
 
 // botao: abre se esta fechado, fecha se esta aberto
@@ -168,7 +168,7 @@ void setup() {
   LCD.begin(9600);                     // TX1 (D18): placa do LCD
   pinMode(PIN_BOTAO, INPUT_PULLUP);
   pinMode(PIN_FIM, INPUT_PULLUP);
-  pinMode(PIN_LED, OUTPUT);
+  pinMode(PIN_LED_ABERTO, OUTPUT);
   Serial.println(F("Campus DC Natal - Mega envio. Comandos: ABRIR, FECHAR, ERRO, SOLAR"));
   enviarSolar();
   tSolar = millis();
