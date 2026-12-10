@@ -69,8 +69,10 @@ const unsigned long TEMPO_MOVIMENTO_MS = 3000UL;   // quanto demora a abrir/fech
 const bool USAR_FIM_DE_CURSO = false;               // true se ligar o D24
 // ------------------------------------------------------------
 
-enum Estado : uint8_t { FECHADO, ABRINDO, ABERTO, FECHANDO, ERRO };
-Estado        estado = FECHADO;
+// estados do portao (constantes simples: o IntelliSense do Visual Micro
+// nao gosta de enum nos parametros das funcoes)
+const uint8_t FECHADO = 0, ABRINDO = 1, ABERTO = 2, FECHANDO = 3, ERRO = 4;
+uint8_t       estado = FECHADO;
 unsigned long tEstado = 0, tSolar = 0;
 
 // le um pino analogico (media de 16 leituras) e devolve mV reais
@@ -105,7 +107,7 @@ void enviarSolar() {
   LCD.println(buf);
 }
 
-void mudarEstado(Estado e) {
+void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
   const char* txt = nullptr;
