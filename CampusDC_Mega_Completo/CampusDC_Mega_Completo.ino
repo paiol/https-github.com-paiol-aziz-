@@ -33,7 +33,16 @@
      Botao entre D22 e GND: 1 toque abre (A ABRIR -> ABERTO),
      outro toque fecha (A FECHAR). LED do Mega (D13) = aberto.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
-     movimento mostra ALARME (ativar USAR_FIM_DE_CURSO).
+     movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
+     2 motores de passo 28BYJ-48 (um por folha do portao), cada um
+     com a sua placa ULN2003:
+       motor 1: IN1..IN4 -> D38, D39, D40, D41
+       motor 2: IN1..IN4 -> D42, D43, D44, D45
+       + / - da placa ULN2003: fonte com a tensao do motor (ver a
+       etiqueta: 5V ou 12V) e - tambem ao GND do Mega. Nao
+       alimentar os motores pelo 5V do Mega (corrente a mais).
+     Ligar o Mega com o portao FECHADO (e a posicao de partida).
+     Ajustar PASSOS_ABRIR (4096 = 1 volta; 1024 = 90 graus).
 
    PORTA DO DC (1 leitor, 1 rele, 1 sensor de presenca)
    ----------------------------------------------------------
@@ -88,7 +97,13 @@
 const uint8_t  PIN_BOTAO    = 22;    // botao para GND
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
-const unsigned long TEMPO_MOVIMENTO_MS = 3000UL;  // quanto demora a abrir/fechar
+// motores de passo 28BYJ-48 + ULN2003 (meio passo)
+const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // IN1..IN4 do motor 1
+const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // IN1..IN4 do motor 2
+const long     PASSOS_ABRIR = 1024;           // 1024 meios passos = 90 graus
+const unsigned long INTERVALO_PASSO_US = 2000UL;  // menor = mais rapido (min. ~1200)
+const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
+const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 const bool          USAR_FIM_DE_CURSO  = false;   // true se ligar o D24
 
 // ---------- porta do DC (ajustar a montagem real) ----------
@@ -204,12 +219,47 @@ void evento(const char* l1, const char* l2) {
   tEvento = millis();
 }
 
+// ---------------- motores do portao ----------------
+const uint8_t MEIO_PASSO[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
+long          posMotor = 0;     // 0 = fechado, PASSOS_ABRIR = aberto
+long          alvoMotor = 0;
+unsigned long tPasso = 0;
+bool          bobinasLigadas = false;
+
+void escreverMotor(const uint8_t* pinos, uint8_t bits) {
+  for (uint8_t k = 0; k < 4; k++) digitalWrite(pinos[k], (bits >> k) & 1);
+}
+
+void bobinas(bool ligar) {
+  if (!ligar) { escreverMotor(PIN_M1, 0); escreverMotor(PIN_M2, 0); }  // nao aquece parado
+  else {
+    escreverMotor(PIN_M1, MEIO_PASSO[(INVERTER_M1 ? -posMotor : posMotor) & 7]);
+    escreverMotor(PIN_M2, MEIO_PASSO[(INVERTER_M2 ? -posMotor : posMotor) & 7]);
+  }
+  bobinasLigadas = ligar;
+}
+
+// chamado no loop: da um passo de cada vez, sem parar o resto do programa
+void moverPortao() {
+  if (posMotor == alvoMotor) {
+    if (bobinasLigadas) bobinas(false);
+    return;
+  }
+  if (micros() - tPasso < INTERVALO_PASSO_US) return;
+  tPasso = micros();
+  posMotor += (alvoMotor > posMotor) ? 1 : -1;
+  bobinas(true);
+}
+
 // ---------------- portao ----------------
 void processar(const char* m);
 
 void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
+  if (e == ABRINDO)  alvoMotor = PASSOS_ABRIR;
+  if (e == FECHANDO) alvoMotor = 0;
+  if (e == ERRO)     alvoMotor = posMotor;       // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
   const char* txt = nullptr;
   switch (e) {
@@ -272,13 +322,21 @@ uint32_t descodificar(uint64_t d, uint8_t n) {
 }
 
 // sinal no leitor: LED verde e apito (so se USAR_SINAIS_LEITOR)
+// sem delay(), para nao parar os motores do portao
+unsigned long tSinal = 0, durBip = 0, durLed = 0;
+
 void sinalLeitor(bool ok) {
   if (!USAR_SINAIS_LEITOR) return;
   if (ok) pinMode(PIN_LEITOR_LED, OUTPUT);        // LOW = LED verde
   pinMode(PIN_LEITOR_BIP, OUTPUT);                // LOW = apita
-  delay(ok ? 150 : 600);
-  pinMode(PIN_LEITOR_BIP, INPUT);                 // solto = desligado
-  if (ok) { delay(850); pinMode(PIN_LEITOR_LED, INPUT); }
+  tSinal = millis();
+  durBip = ok ? 150 : 600;
+  durLed = ok ? 1000 : 0;
+}
+
+void desligarSinal() {
+  if (durBip && millis() - tSinal > durBip) { pinMode(PIN_LEITOR_BIP, INPUT); durBip = 0; }  // solto = desligado
+  if (durLed && millis() - tSinal > durLed) { pinMode(PIN_LEITOR_LED, INPUT); durLed = 0; }
 }
 
 // ================= CARTOES AUTORIZADOS (EEPROM) =================
@@ -441,6 +499,7 @@ void tratarAcesso() {
   }
 
   fecharPorta();
+  desligarSinal();
 }
 
 void ajuda() {
@@ -546,6 +605,8 @@ void setup() {
   pinMode(PIN_BOTAO, INPUT_PULLUP);
   pinMode(PIN_FIM, INPUT_PULLUP);
   pinMode(PIN_LED_ABERTO, OUTPUT);
+  for (uint8_t k = 0; k < 4; k++) { pinMode(PIN_M1[k], OUTPUT); pinMode(PIN_M2[k], OUTPUT); }
+  bobinas(false);
   Serial.println(F("Campus DC Natal (Mega completo)"));
   iniciarAcesso();
   ajuda();
@@ -563,8 +624,9 @@ void loop() {
   lerBotao();
   tratarAcesso();
 
-  // fim do movimento do portao
-  if ((estado == ABRINDO || estado == FECHANDO) && agora - tEstado > TEMPO_MOVIMENTO_MS)
+  // motores do portao e fim do movimento
+  moverPortao();
+  if ((estado == ABRINDO || estado == FECHANDO) && posMotor == alvoMotor)
     mudarEstado(estado == ABRINDO ? ABERTO : FECHADO);
   // alarme: fim de curso ativo durante o movimento
   if (USAR_FIM_DE_CURSO && (estado == ABRINDO || estado == FECHANDO) && digitalRead(PIN_FIM) == LOW)

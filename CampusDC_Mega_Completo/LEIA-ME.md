@@ -1,9 +1,9 @@
-# Campus DC Natal — Mega 2560 completo (LCD + portão + porta do DC)
+# Campus DC Natal — Mega 2560 completo (LCD + portão com motores + porta do DC)
 
 Um só programa para o **Arduino Mega 2560**, que junta:
 
 - `CampusDC_LCD_Mega` — mensagens no LCD 1602, comandos do tablet, EEPROM;
-- botão do portão e fim de curso (opcional);
+- portão com **2 motores de passo 28BYJ-48** (um por folha), botão e fim de curso (opcional);
 - controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 sensor de presença (PIR) e 1 relé da fechadura.
 
 Esta versão **não tem painel solar** (todo o código do painel foi retirado).
@@ -31,9 +31,21 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **20** | verde (D0) do leitor |
 | **21** | branco (D1) do leitor |
 | **26 / 28** | azul (LED) / amarelo (BEEP) do leitor — opcional, `USAR_SINAIS_LEITOR` |
+| **38, 39, 40, 41** | IN1..IN4 da placa ULN2003 do motor 1 |
+| **42, 43, 44, 45** | IN1..IN4 da placa ULN2003 do motor 2 |
 | **30** | IN do módulo de relé da fechadura (VCC 5V, GND) |
 | **34** | OUT do sensor de presença PIR (VCC 5V, GND) |
 | **D19 (RX1)** | opcional: outra placa a enviar `ESTADO:`/`MSG:` |
+
+### Portão com 2 motores
+
+- Cada motor 28BYJ-48 liga à sua placa ULN2003 (ficha de 5 fios).
+- `+` e `−` das placas ULN2003: fonte com a tensão do motor (ver a etiqueta do motor: **5V** ou **12V**).
+  O `−` também ao GND do Mega. **Não** alimentar os motores pelo 5V do Mega.
+- Ligar o Mega com o portão **fechado**: é a posição de partida.
+- `PASSOS_ABRIR = 1024` = 90 graus (4096 = 1 volta). `INTERVALO_PASSO_US` muda a velocidade.
+- Se uma folha rodar ao contrário, trocar `INVERTER_M1` ou `INVERTER_M2`.
+- O fim de curso (D24), se ativado, para os motores e mostra ALARME.
 
 ### Porta do DC
 
@@ -69,4 +81,4 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `
 2. vMicro: placa **Arduino Mega or Mega 2560**, porta **COM3** (ou a que aparecer).
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
-Uso de memória: ~15,6 KB de programa (6 %) e ~1,9 KB de RAM (23 %).
+Uso de memória: ~16,3 KB de programa (6 %) e ~1,9 KB de RAM (24 %).
