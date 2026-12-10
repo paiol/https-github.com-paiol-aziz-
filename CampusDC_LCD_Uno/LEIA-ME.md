@@ -27,5 +27,9 @@ Uso de memória esperado: ~10,5 KB de programa (32 %) e ~1,2 KB de RAM (59 %).
 
 ## Ligações e comandos
 
+![Ligacoes do LCD ao Uno](ligacoes_LCD_Uno.png)
+
+Esquema completo em `ligacoes_LCD_Uno.png`: LCD nos pinos 12, 11, 5, 4, 3, 2 e entrada do Mega (TX1/D18) no D8, com GND comum.
+
 Estão descritos no comentário do início de `CampusDC_LCD_Uno.ino`
 (pinos do LCD, ligação ao Mega pelo D8 e comandos `MSG:`, `LIMPAR`, `LISTA`, `SOLAR` a 9600 baud).
