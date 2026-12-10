@@ -53,7 +53,7 @@ const uint8_t PIN_PAINEL   = A0;
 const uint8_t PIN_BATERIA  = A1;
 const uint8_t PIN_BOTAO    = 22;    // botao para GND
 const uint8_t PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
-const uint8_t PIN_LED_ABERTO      = LED_BUILTIN;
+const uint8_t PIN_LED_ABERTO = LED_BUILTIN;   // aceso = portao aberto
 
 const uint8_t  DIV_PAINEL  = 2;     // divisor 10k/10k -> tensao real = 2 x pino
 const uint8_t  DIV_BATERIA = 2;
