@@ -4,7 +4,7 @@ Um só programa para o **Arduino Mega 2560**, que junta:
 
 - `CampusDC_LCD_Mega` — mensagens no LCD 1602, comandos do tablet, EEPROM;
 - portão com **2 motores de passo 28BYJ-48** (um por folha), botão e fim de curso (opcional);
-- controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 sensor de presença (PIR) e 1 relé da fechadura.
+- controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 sensor de presença (PIR), 1 relé da fechadura e 1 micro-interruptor como contacto da porta.
 
 Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
@@ -35,6 +35,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **42, 43, 44, 45** | IN1..IN4 da placa ULN2003 do motor 2 |
 | **30** | IN do módulo de relé da fechadura (VCC 5V, GND) |
 | **34** | OUT do sensor de presença PIR (VCC 5V, GND) |
+| **36** | contacto da porta: micro-interruptor COM → 36, NO → GND |
 | **D19 (RX1)** | opcional: outra placa a enviar `ESTADO:`/`MSG:` |
 
 ### Portão com 2 motores
@@ -53,6 +54,11 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 - Sensor de presença (do lado de dentro) → abre para sair (`PRESENCA_ABRE`).
   Se ainda não houver PIR ligado, pôr `USAR_PRESENCA = false` (um pino solto abre a porta sozinho).
 - A fechadura de 12 V tem fonte própria e liga aos contactos COM/NO do relé.
+- **Contacto da porta** (micro-interruptor): montado de forma a ficar carregado com a porta fechada.
+  - porta aberta sem cartão → `ALARME:DC:PORTA FORCADA` e "Porta forcada!" no LCD;
+  - porta aberta mais de 30 s (`TEMPO_ABERTA_ALARME_MS`) → aviso a cada 30 s;
+  - porta volta a fechar → tranca logo (`TRANCAR_AO_FECHAR`);
+  - fio partido conta como porta aberta. Sem interruptor ligado: `USAR_CONTACTO = false`.
 - O vermelho do leitor (+12 V) vai **só** à fonte de 12 V, nunca ao Mega.
 - Antes de ligar D0/D1 ao Mega, medir com o leitor ligado: devem ter ~5 V. Se tiverem 12 V, usar um divisor 10k/4,7k em cada fio.
 - As cores são as habituais dos leitores Wiegand: confirmar na etiqueta do leitor.
@@ -71,9 +77,10 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | `ADD:0010512820` / `DEL:0010512820` | junta / apaga um cartão pelo número |
 | `APAGAR_CARTOES` | apaga todos os cartões |
 | `ABRIR1` | abre a porta pelo tablet |
+| `PORTA` | mostra se a porta está aberta/fechada e a fechadura |
 | `AJUDA` | mostra os comandos |
 
-Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `PRESENCA:DC`, `PORTA:DC:FECHADA`.
+Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `PRESENCA:DC`, `PORTA:DC:ABERTA`, `PORTA:DC:FECHADA`, `FECHADURA:DC:TRANCADA`, `ALARME:DC:PORTA FORCADA`.
 
 ## Compilar e carregar
 
@@ -81,4 +88,4 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `
 2. vMicro: placa **Arduino Mega or Mega 2560**, porta **COM3** (ou a que aparecer).
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
-Uso de memória: ~16,3 KB de programa (6 %) e ~1,9 KB de RAM (24 %).
+Uso de memória: ~17,1 KB de programa (7 %) e ~2 KB de RAM (25 %).

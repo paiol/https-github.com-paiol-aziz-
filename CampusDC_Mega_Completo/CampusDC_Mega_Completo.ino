@@ -59,6 +59,10 @@
      Cartao autorizado -> abre a porta TEMPO_PORTA_MS (5 s).
      Sensor de presenca (do lado de dentro) -> abre para sair.
      Fechadura 12 V com fonte propria nos contactos COM/NO do rele.
+     Contacto da porta (micro-interruptor): COM -> D36, NO -> GND.
+       Porta fechada carrega no interruptor. Avisa se a porta for
+       aberta sem cartao (PORTA FORCADA) ou ficar aberta mais de
+       30 s, e tranca logo que a porta volta a fechar.
      Sem PIR ligado: USAR_PRESENCA = false (pino solto abre a porta
      sozinho).
      O numero do cartao aparece como esta impresso nele
@@ -75,6 +79,7 @@
      ADD:0010512820 / DEL:0010512820 -> junta / apaga um cartao
      APAGAR_CARTOES              -> apaga todos os cartoes
      ABRIR1                      -> abre a porta do DC
+     PORTA                       -> estado da porta e da fechadura
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
    corrente).
@@ -114,6 +119,11 @@ const uint8_t PIN_LEITOR_LED = 26;   // azul: LOW = LED verde do leitor
 const uint8_t PIN_LEITOR_BIP = 28;   // amarelo: LOW = apita
 const uint8_t PIN_RELE      = 30;    // IN do modulo de rele
 const uint8_t PIN_PRESENCA  = 34;    // OUT do sensor PIR
+const uint8_t PIN_CONTACTO  = 36;    // micro-interruptor da porta (COM), NO ao GND
+const bool    USAR_CONTACTO = true;  // false se o micro-interruptor nao estiver ligado
+const bool    CONTACTO_FECHADA_LOW = true;  // true: porta fechada = interruptor carregado (NO)
+const unsigned long TEMPO_ABERTA_ALARME_MS = 30000UL;  // aviso se ficar aberta mais tempo
+const bool    TRANCAR_AO_FECHAR = true;     // tranca logo que a porta fecha
 const uint8_t RELE_LIGADO   = LOW;   // a maioria dos modulos de rele liga com LOW
 const unsigned long TEMPO_PORTA_MS    = 5000UL;  // quanto tempo a fechadura fica aberta
 const bool          USAR_PRESENCA     = true;    // false se nao houver sensor PIR
@@ -386,21 +396,73 @@ void listarCartoes() {
 }
 
 // ================= PORTA =================
-bool          portaAberta = false;
+bool          fechaduraAberta = false;
 unsigned long tPorta = 0;
 
 void abrirPorta() {
   digitalWrite(PIN_RELE, RELE_LIGADO);
-  portaAberta = true;
+  fechaduraAberta = true;
   tPorta = millis();
 }
 
+void trancar() {
+  digitalWrite(PIN_RELE, !RELE_LIGADO);
+  fechaduraAberta = false;
+  Serial.println(F("FECHADURA:DC:TRANCADA"));
+}
+
 void fecharPorta() {
-  if (portaAberta && millis() - tPorta > TEMPO_PORTA_MS) {
-    digitalWrite(PIN_RELE, !RELE_LIGADO);
-    portaAberta = false;
-    Serial.println(F("PORTA:DC:FECHADA"));
+  if (fechaduraAberta && millis() - tPorta > TEMPO_PORTA_MS) trancar();
+}
+
+// ---------- contacto da porta (micro-interruptor) ----------
+bool          portaFisicaAberta = false;
+bool          aberturaAutorizada = false;
+unsigned long tAbriu = 0, tAvisoAberta = 0;
+
+bool lerContacto() {                          // true = porta aberta
+  bool low = digitalRead(PIN_CONTACTO) == LOW;
+  return CONTACTO_FECHADA_LOW ? !low : low;   // fio partido = aberta
+}
+
+void tratarContacto() {
+  static bool ultimo = false, inicio = true;
+  static unsigned long tMuda = 0;
+  if (!USAR_CONTACTO) return;
+  unsigned long agora = millis();
+  bool v = lerContacto();
+  if (inicio) { portaFisicaAberta = ultimo = v; inicio = false; tAbriu = agora; return; }
+  if (v != ultimo) { ultimo = v; tMuda = agora; }
+  if (agora - tMuda > 50 && v != portaFisicaAberta) {      // anti-ressalto
+    portaFisicaAberta = v;
+    if (v) {                                               // abriu
+      tAbriu = tAvisoAberta = agora;
+      aberturaAutorizada = fechaduraAberta;
+      if (aberturaAutorizada) Serial.println(F("PORTA:DC:ABERTA"));
+      else {
+        Serial.println(F("ALARME:DC:PORTA FORCADA"));
+        evento("DC: ALARME!     ", "Porta forcada!  ");
+      }
+    } else {                                               // fechou
+      Serial.println(F("PORTA:DC:FECHADA"));
+      aberturaAutorizada = false;
+      if (TRANCAR_AO_FECHAR && fechaduraAberta) trancar();
+    }
   }
+  // aberta tempo demais: avisa a cada TEMPO_ABERTA_ALARME_MS
+  if (portaFisicaAberta && agora - tAvisoAberta > TEMPO_ABERTA_ALARME_MS) {
+    tAvisoAberta = agora;
+    Serial.print(F("ALARME:DC:PORTA ABERTA HA ")); Serial.print((agora - tAbriu) / 1000); Serial.println(F(" s"));
+    evento("DC: PORTA ABERTA", "Feche a porta!  ");
+  }
+}
+
+void estadoPorta() {
+  Serial.print(F("Porta DC: "));
+  if (USAR_CONTACTO) Serial.print(portaFisicaAberta ? F("aberta") : F("fechada"));
+  else Serial.print(F("sem contacto"));
+  Serial.print(F(", fechadura "));
+  Serial.println(fechaduraAberta ? F("aberta") : F("trancada"));
 }
 
 // cartao passado no leitor
@@ -451,6 +513,7 @@ void iniciarAcesso() {
   digitalWrite(PIN_RELE, !RELE_LIGADO);       // fechada antes de ser saida
   pinMode(PIN_RELE, OUTPUT);
   pinMode(PIN_PRESENCA, INPUT);
+  pinMode(PIN_CONTACTO, INPUT_PULLUP);
   pinMode(PIN_LEITOR_LED, INPUT);             // solto = desligado
   pinMode(PIN_LEITOR_BIP, INPUT);
   digitalWrite(PIN_LEITOR_LED, LOW);          // quando passar a OUTPUT fica LOW
@@ -498,13 +561,14 @@ void tratarAcesso() {
     pirAnt = v;
   }
 
+  tratarContacto();
   fecharPorta();
   desligarSinal();
 }
 
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, ERRO,"));
-  Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, AJUDA"));
+  Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -545,6 +609,7 @@ bool comandoAcesso(const char* m) {
     Serial.println(F("OK, porta do DC aberta"));
     evento("DC: ABERTA      ", "pelo tablet     ");
   }
+  else if (!strcmp(m, "PORTA")) estadoPorta();
   else if (!strcmp(m, "AJUDA")) ajuda();
   else return false;
   return true;
