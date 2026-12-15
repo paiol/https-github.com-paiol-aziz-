@@ -31,6 +31,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
 | **D47** | botão parar: para os motores da maquete (ao GND) |
 | **D48** | botão mensagem seguinte no LCD (ao GND) |
+| **D32** | botão **fechar**: fecha a maquete e tranca logo a porta do DC (ao GND); os sensores não a reabrem durante 10 s |
 | **D24** | fim de curso, opcional (ao GND) — ativar `USAR_FIM_DE_CURSO` |
 | **GND** | preto do leitor **e** −V da fonte de 12 V (GND comum) |
 | **20** | verde (D0) do leitor |

@@ -35,6 +35,8 @@
        D46 saida : abre a porta do DC por dentro
        D47 parar : para os motores da maquete (toque no D22 continua)
        D48 msg   : passa logo para a mensagem seguinte no LCD
+       D32 fechar: fecha a maquete e tranca logo a porta do DC
+                   (os sensores nao a voltam a abrir durante 10 s)
      LED do Mega (D13) = maquete aberta.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
@@ -138,6 +140,8 @@ const uint8_t  PIN_BOTAO    = 22;    // botao abrir/fechar maquete, para GND
 const uint8_t  PIN_BT_SAIDA = 46;    // botao de saida da porta do DC, para GND
 const uint8_t  PIN_BT_PARAR = 47;    // botao para parar a maquete, para GND
 const uint8_t  PIN_BT_MSG   = 48;    // botao "mensagem seguinte", para GND
+const uint8_t  PIN_BT_FECHAR = 32;   // botao fechar: maquete + porta do DC, para GND
+const unsigned long BLOQUEIO_FECHAR_MS = 10000UL;  // depois do botao fechar, os PIR nao reabrem
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
 // motores de passo 28BYJ-48 + ULN2003 (meio passo)
@@ -390,9 +394,10 @@ void mudarEstado(uint8_t e) {
 void abrirPorta();
 void saidaPorBotao();
 void mensagemSeguinte();
+void botaoFechar();
 
-const uint8_t NUM_BT = 4;
-const uint8_t PIN_BT[NUM_BT] = {PIN_BOTAO, PIN_BT_SAIDA, PIN_BT_PARAR, PIN_BT_MSG};
+const uint8_t NUM_BT = 5;
+const uint8_t PIN_BT[NUM_BT] = {PIN_BOTAO, PIN_BT_SAIDA, PIN_BT_PARAR, PIN_BT_MSG, PIN_BT_FECHAR};
 bool          btUltimo[NUM_BT], btEstavel[NUM_BT];
 unsigned long btMuda[NUM_BT];
 
@@ -423,10 +428,11 @@ void lerBotao() {
   if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
   if (botaoCarregado(2) && (estado == ABRINDO || estado == FECHANDO)) mudarEstado(PARADO);
   if (botaoCarregado(3)) mensagemSeguinte();  // LCD
+  if (botaoCarregado(4)) botaoFechar();       // fecha maquete + tranca porta
 }
 
 // ================= TORRE E ABERTURA AUTOMATICA =================
-unsigned long tFesta = 0, tAlarmeTorre = 0, tUltimoMovimento = 0;
+unsigned long tFesta = 0, tAlarmeTorre = 0, tUltimoMovimento = 0, tFecharBotao = 0;
 
 void torreFesta()  { tFesta = millis(); }        // cartao aceite: tudo a piscar
 void torreAlarme() { tAlarmeTorre = millis(); }  // alarme: estrela a piscar
@@ -470,6 +476,8 @@ void atualizarTorre() {
 
 // abre a maquete sozinha (cartao ou visitante)
 void abrirMaqueteAuto(const char* porque) {
+  // depois do botao fechar, so um cartao volta a abrir (durante BLOQUEIO_FECHAR_MS)
+  if (tFecharBotao && millis() - tFecharBotao < BLOQUEIO_FECHAR_MS && strcmp(porque, "cartao")) return;
   tUltimoMovimento = millis();
   if (estado == FECHADO || estado == FECHANDO) {
     Serial.print(F("ABERTURA AUTOMATICA: ")); Serial.println(porque);
@@ -723,6 +731,15 @@ void saidaPorBotao() {
   Serial.println(F("SAIDA:DC:BOTAO"));
   abrirPorta();
   evento("DC: SAIDA       ", "Ate logo!       ");
+}
+
+// botao D32: fecha a maquete e tranca a porta do DC
+void botaoFechar() {
+  Serial.println(F("FECHAR:BOTAO"));
+  tFecharBotao = millis();
+  if (fechaduraAberta) trancar();
+  if (estado != FECHADO && estado != FECHANDO) mudarEstado(FECHANDO);   // LCD: A FECHAR...
+  else evento("  A FECHAR...   ", "Porta trancada  ");
 }
 
 // sensor de presenca do lado de dentro
