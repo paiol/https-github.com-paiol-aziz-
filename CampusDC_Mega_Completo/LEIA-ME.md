@@ -158,6 +158,6 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - Comando `ENTRADAS`: mostra se cada botão está `solto` ou `carregado`. Se estiver `carregado` sem lhe tocar, o botão está mal posto (ao arrancar aparece `AVISO: botao Dxx esta sempre carregado`).
 - Botão de 4 pernas na breadboard: tem de **atravessar a calha do meio** (2 pernas de cada lado). Se ficar todo de um lado, as pernas ficam em curto na mesma fila: rodar 90°.
 - Uma perna do botão → pino do Mega; a perna do lado oposto (na diagonal) → linha azul (−) ligada ao **GND do Mega**.
-- D22 a meio do movimento inverte (a abrir → fecha; a fechar → abre).
+- D22: abre; outro toque fecha a maquete **e tranca a porta do DC** (também a meio do movimento). Sem toque, a maquete fecha sozinha 10 s depois de abrir e a fechadura tranca sozinha 10 s depois de abrir.
 - Fecho automático: **10 s depois de acabar de abrir**. Com 12 cm a abertura demora ~3 min 30 s; para testar use `ABERTURA:5` (~9 s).
 - PIR (D34/D35) e contacto da porta (D36) estão desligados no programa (`USAR_PRESENCA`, `USAR_PIR_MAQUETE`, `USAR_CONTACTO = false`): pinos soltos davam sinais falsos que reabriam a maquete. Pôr `true` quando estiverem ligados.

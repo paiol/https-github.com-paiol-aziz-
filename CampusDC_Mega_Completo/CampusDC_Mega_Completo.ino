@@ -32,6 +32,8 @@
    ----------------------------------------------------------
      Botoes (cada um entre o pino e GND):
        D22 maquete: 1 toque abre, outro fecha (tambem a meio do movimento)
+                   e ao fechar tranca a porta do DC. Sem toque, a maquete
+                   e a porta fecham sozinhas 10 s depois de abrir.
        D46 saida : abre a porta do DC por dentro
        D47 parar : para os motores da maquete (toque no D22 continua)
        D48 msg   : passa logo para a mensagem seguinte no LCD
@@ -131,7 +133,7 @@
      Sensor de presenca PIR: OUT -> D34, VCC -> 5V, GND -> GND
      Cartao autorizado e sensor de presenca: SO abrem a maquete
      (a fechadura fica trancada). Para abrirem tambem a porta:
-     CARTAO_ABRE_PORTA / PRESENCA_ABRE = true (abre 5 s).
+     CARTAO_ABRE_PORTA / PRESENCA_ABRE = true (abre 10 s).
      A porta abre pelo botao de saida (D46) e pelo comando ABRIR1.
      Fechadura 12 V com fonte propria nos contactos COM/NO do rele.
      Contacto da porta (micro-interruptor): COM -> D36, NO -> GND.
@@ -254,7 +256,7 @@ const bool    CONTACTO_FECHADA_LOW = true;  // true: porta fechada = interruptor
 const unsigned long TEMPO_ABERTA_ALARME_MS = 30000UL;  // aviso se ficar aberta mais tempo
 const bool    TRANCAR_AO_FECHAR = true;     // tranca logo que a porta fecha
 const uint8_t RELE_LIGADO   = LOW;   // a maioria dos modulos de rele liga com LOW
-const unsigned long TEMPO_PORTA_MS    = 5000UL;  // quanto tempo a fechadura fica aberta
+const unsigned long TEMPO_PORTA_MS    = 10000UL; // a fechadura tranca sozinha 10 s depois de abrir
 const bool          USAR_PRESENCA     = false;   // true SO quando o PIR (D34) estiver ligado (pino solto = falsos sinais)
 const bool          PRESENCA_ABRE     = false;   // true: o PIR tambem abre a fechadura da porta
 const bool          CARTAO_ABRE_PORTA = false;   // true: o cartao tambem abre a fechadura da porta
@@ -530,6 +532,8 @@ void abrirPorta();
 void saidaPorBotao();
 void mensagemSeguinte();
 void botaoFechar();
+void trancar();
+extern bool fechaduraAberta;
 
 const uint8_t NUM_BT = 5;
 const uint8_t PIN_BT[NUM_BT] = {PIN_BOTAO, PIN_BT_SAIDA, PIN_BT_PARAR, PIN_BT_MSG, PIN_BT_FECHAR};
@@ -565,7 +569,10 @@ bool botaoCarregado(uint8_t i) {
 void lerBotao() {
   if (botaoCarregado(0)) {                    // maquete: abre se fechada, fecha se aberto
     if (estado == FECHADO || estado == ERRO || estado == PARADO) mudarEstado(ABRINDO);
-    else if (estado == ABERTO || estado == ABRINDO)              mudarEstado(FECHANDO);
+    else if (estado == ABERTO || estado == ABRINDO) {             // fecha a maquete e tranca a porta
+      if (fechaduraAberta) trancar();
+      mudarEstado(FECHANDO);
+    }
     else if (estado == FECHANDO)                                 mudarEstado(ABRINDO);
   }
   if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
