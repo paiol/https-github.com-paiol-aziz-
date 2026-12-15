@@ -8,7 +8,7 @@
      - abrir maquete (motores), botoes e fim de curso
      - controlo de acesso da porta do DC: leitor de cartoes de
        125 kHz com saida Wiegand (12 V) e rele da fechadura
-     - luzes LED da maquete (2 reles: D31 e D33)
+     - luzes LED da maquete (placa ULN2003A: D31 e D33)
    (versao sem painel solar)
    Bibliotecas: LiquidCrystal v1.0.7 (copia na pasta do projeto,
    licenca em LiquidCrystal_LICENSE.txt) e EEPROM (vem com o Mega).
@@ -39,11 +39,16 @@
      LED do Mega (D13) = maquete aberta.
      LUZES LED (fio de cobre, caixa de 2 pilhas AA): acendem quando a
      maquete comeca a abrir e apagam quando acaba de fechar.
-       Modulo de rele de 2 canais: VCC -> 5V, GND -> GND,
-       IN1 -> D31 (luzes 1), IN2 -> D33 (luzes 2).
-       Cada caixa de pilhas: interruptor da caixa em OFF e os 2 fios
-       soldados aos terminais do interruptor -> COM e NO de um rele
-       (o rele faz de interruptor; as pilhas continuam a alimentar).
+       Placa ULN2003A (a placa dos motores, sem motor):
+         IN1 -> D31 (luzes 1), IN2 -> D33 (luzes 2)
+         + -> 5V do Mega, - -> GND do Mega
+       Cada caixa de pilhas fica com o interruptor em ON. Cortar o
+       fio NEGATIVO entre a caixa e o fio de luzes:
+         lado da caixa (- das pilhas) -> GND do Mega / - da placa
+         lado das luzes -> saida da ULN2003A (OUT1 luzes 1, OUT2
+         luzes 2; pinos do conector branco, o + e o fio vermelho)
+       A ULN2003A liga a saida ao GND quando o pino do Mega esta
+       HIGH -> as luzes acendem. As pilhas continuam a alimentar.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
      MOTORES A 12 V COM AS PLACAS ULN2003 (DRIVER = DRIVER_ULN2003,
@@ -192,9 +197,9 @@ const uint8_t  PIN_BT_MSG   = 48;    // botao "mensagem seguinte", para GND
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
 // luzes LED (fio de cobre com pilhas) acendem quando a maquete abre
-const uint8_t  PIN_LUZES     = 31;            // IN1 do modulo de rele: luzes 1
-const uint8_t  PIN_LUZES2    = 33;            // IN2 do modulo de rele: luzes 2
-const uint8_t  LUZES_LIGADO  = LOW;           // modulo de rele normal: liga com LOW
+const uint8_t  PIN_LUZES     = 31;            // IN1 da placa ULN2003A: luzes 1
+const uint8_t  PIN_LUZES2    = 33;            // IN2 da placa ULN2003A: luzes 2
+const uint8_t  LUZES_LIGADO  = HIGH;          // ULN2003A liga com HIGH (rele: LOW)
 // ---- motores: escolher o driver e o motor ----
 const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1;
 const uint8_t  DRIVER = DRIVER_ULN2003;       // placas ULN2003 (as que temos) / A4988
@@ -508,7 +513,7 @@ ISR(TIMER5_COMPA_vect) {
 // ---------------- abrir maquete ----------------
 void processar(const char* m);
 
-// luzes LED da maquete (2 reles: D31 e D33)
+// luzes LED da maquete (ULN2003A: D31 e D33)
 void luzes(bool ligar) {
   static int8_t ant = -1;
   digitalWrite(PIN_LUZES,  ligar ? LUZES_LIGADO : !LUZES_LIGADO);
@@ -1137,7 +1142,7 @@ void setup() {
   bobinas(false);
   iniciarTemporizador();
   Serial.println(F("Campus DC Natal (Mega completo)"));
-  Serial.println(F("Luzes: rele 1 -> D31, rele 2 -> D33"));
+  Serial.println(F("Luzes (ULN2003A): IN1 -> D31, IN2 -> D33"));
   Serial.println(USAR_MOTOR2 ? F("2 motores: D38..D41 e D42..D45") : F("1 motor: IN1..IN4 -> D38, D39, D40, D41"));
   Serial.print(F("Motor: ")); Serial.print(MOTOR == MOTOR_28BYJ ? F("28BYJ-48") : F("NEMA 17"));
   Serial.println(DRIVER == DRIVER_A4988 ? F(" com A4988 a 12 V")

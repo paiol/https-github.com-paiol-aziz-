@@ -163,8 +163,11 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - Ao fechar, a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
 - O leitor ignora o mesmo cartão durante 3 s (para não abrir e fechar de seguida).
 
-### Luzes LED da maquete (fio de cobre com pilhas)
+### Luzes LED da maquete (fio de cobre com pilhas) — placa ULN2003A
 - Acendem quando a maquete **começa a abrir** e apagam quando **acaba de fechar**.
-- Módulo de relé de 2 canais: VCC → 5V, GND → GND, **IN1 → D31** (luzes 1), **IN2 → D33** (luzes 2).
-- Em cada caixa de pilhas: interruptor da caixa em **OFF** e 2 fios soldados aos 2 terminais do interruptor → **COM** e **NO** de um relé. O relé faz de interruptor e as pilhas continuam a alimentar as luzes (não ligar as luzes aos 5 V do Mega).
+- Placa ULN2003A (igual à dos motores, sem motor): **IN1 → D31** (luzes 1), **IN2 → D33** (luzes 2), **+ → 5V** do Mega, **− → GND** do Mega.
+- Cada caixa de pilhas fica com o interruptor em **ON**. Cortar o fio **negativo** entre a caixa e o fio de luzes:
+  - lado da caixa (− das pilhas) → GND do Mega (− da placa);
+  - lado das luzes → saída da ULN2003A (OUT1 para as luzes 1, OUT2 para as luzes 2), nos pinos do conector branco (o pino do fio vermelho é o +, não usar).
+- A ULN2003A liga a saída ao GND quando o pino está HIGH (`LUZES_LIGADO = HIGH`). Os LEDs A e B da placa acendem ao mesmo tempo que as luzes.
 - Teste pelo Monitor Série: `LUZES:1` acende, `LUZES:0` apaga.
