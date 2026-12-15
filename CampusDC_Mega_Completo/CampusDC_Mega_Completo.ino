@@ -61,8 +61,9 @@
 
    ABERTURA AUTOMATICA
    ----------------------------------------------------------
-     Abre sozinha com um cartao autorizado e quando o 2.o sensor
-     de presenca (PIR dos visitantes, OUT -> D35) ve alguem.
+     Abre sozinha (motor a funcionar) ao aproximar um cartao do
+     leitor ou quando um sensor de presenca ve alguem: o PIR da
+     porta (D34) ou o PIR dos visitantes (D35).
      Fecha sozinha FECHO_AUTO_MS (30 s) depois de deixar de haver
      movimento. Se aparecer alguem a fechar, volta a abrir.
 
@@ -154,6 +155,9 @@ const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao co
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
 const bool     ABRIR_COM_CARTAO   = true;     // cartao autorizado abre a maquete
+const bool     QUALQUER_CARTAO_ABRE_MAQUETE = true;  // qualquer cartao aproximado poe o motor a abrir
+                                                     // (a fechadura do DC so abre com cartao autorizado)
+const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
 const bool     USAR_PIR_MAQUETE   = true;     // 2.o PIR, virado para os visitantes
 const uint8_t  PIN_PIR_MAQUETE    = 35;
 const bool     FECHO_AUTOMATICO   = true;
@@ -695,7 +699,8 @@ void cartaoLido(uint32_t c) {
     Serial.print(F("NEGADO:DC:")); Serial.println(t);
     evento("DC: NEGADO      ", t);
     sinalLeitor(false);
-    torreAlarme();
+    if (QUALQUER_CARTAO_ABRE_MAQUETE) abrirMaqueteAuto("cartao");  // a porta continua trancada
+    else torreAlarme();
   }
 }
 
@@ -709,6 +714,7 @@ void saidaPorBotao() {
 // sensor de presenca do lado de dentro
 void presenca() {
   Serial.println(F("PRESENCA:DC"));
+  if (PRESENCA_ABRE_MAQUETE) abrirMaqueteAuto("sensor de presenca");
   if (PRESENCA_ABRE) {
     abrirPorta();
     evento("DC: SAIDA       ", "Ate logo!       ");
@@ -765,6 +771,7 @@ void tratarAcesso() {
 
   if (USAR_PRESENCA && agora > AQUECER_PIR_MS) {
     bool v = digitalRead(PIN_PRESENCA) == HIGH;
+    if (v && PRESENCA_ABRE_MAQUETE) tUltimoMovimento = agora;  // com gente nao fecha
     if (v && !pirAnt) presenca();             // so no inicio do movimento
     pirAnt = v;
   }

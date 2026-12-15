@@ -48,7 +48,8 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura automática da maquete
 
-- Abre sozinha com um **cartão autorizado** (`ABRIR_COM_CARTAO`) e quando o **PIR dos visitantes** (D35) vê alguém (`USAR_PIR_MAQUETE`).
+- O motor abre a maquete ao **aproximar qualquer cartão** do leitor (`QUALQUER_CARTAO_ABRE_MAQUETE`). A fechadura do DC continua a abrir só com cartão autorizado.
+- Também abre quando o **sensor de presença** vê alguém: o PIR da porta (D34, `PRESENCA_ABRE_MAQUETE`) ou o PIR dos visitantes (D35, `USAR_PIR_MAQUETE`). Os PIR só começam a contar **30 s** depois de ligar o Mega.
 - Fecha sozinha **30 s** depois do último movimento (`FECHO_AUTOMATICO`, `FECHO_AUTO_MS`).
 - Se aparecer alguém enquanto fecha, volta a abrir.
 
