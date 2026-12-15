@@ -52,9 +52,10 @@
 
    CALIBRAR A ABERTURA EM MM
    ----------------------------------------------------------
+     VOLTAS_ABRIR = voltas do motor para abrir (5). Ou em mm:
      ABERTURA_MM = quanto cada metade se afasta; DIAMETRO_CARRETO_MM
      = diametro do carreto no eixo do motor. Pelo USB (fica na
-     EEPROM): ABERTURA:60, CARRETO:12, CAL (mostra os valores),
+     EEPROM): VOLTAS:5, ABERTURA:60, CARRETO:12, CAL (mostra),
      MOVER:5 / MOVER:-5 (anda 5 mm, para acertar), ZERO (posicao
      atual = fechada).
 
@@ -109,6 +110,7 @@
      APAGAR_CARTOES              -> apaga todos os cartoes
      ABRIR1                      -> abre a porta do DC
      PORTA                       -> estado da porta e da fechadura
+     VOLTAS:5                    -> abertura em voltas do motor
      ABERTURA:60 / CARRETO:12    -> calibrar a abertura em mm
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
      AJUDA                       -> mostra os comandos
@@ -140,10 +142,14 @@ const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
 const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // IN1..IN4 do motor 1
 const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // IN1..IN4 do motor 2
 // abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
-const float    ABERTURA_MM = 60.0;            // quanto cada metade se afasta
+const float    VOLTAS_ABRIR = 5.0;            // voltas do motor para abrir
 const float    DIAMETRO_CARRETO_MM = 12.0;    // carreto no eixo do motor
-const float    PASSOS_POR_VOLTA = 4096.0;     // 28BYJ-48 em meio passo
-const unsigned long INTERVALO_PASSO_US = 2000UL;  // menor = mais rapido (min. ~1200)
+const float    ABERTURA_MM = VOLTAS_ABRIR * PI * DIAMETRO_CARRETO_MM;  // = 5 voltas
+const float    PASSOS_POR_VOLTA = 4076.0;     // 28BYJ-48 em meio passo (caixa 1:63,7)
+// velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim
+const unsigned long INTERVALO_INICIO_US = 2000UL;  // no arranque e no fim
+const unsigned long INTERVALO_MIN_US    = 1000UL;  // velocidade maxima (menor = mais rapido)
+const long          RAMPA_PASSOS        = 300;     // passos para acelerar / travar
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
@@ -281,7 +287,7 @@ long          posMotor = 0;     // 0 = fechado, passosAbrir = aberto
 float         aberturaMm = ABERTURA_MM, carretoMm = DIAMETRO_CARRETO_MM;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x6C;
+const uint8_t MAGIC_CAL = 0x6D;   // mudou: valores antigos sao ignorados
 
 float passosPorMm() { return PASSOS_POR_VOLTA / (PI * carretoMm); }
 
@@ -291,7 +297,7 @@ void lerCal() {
   if (EEPROM.read(EE_CAL) == MAGIC_CAL) {
     EEPROM.get(EE_CAL + 1, aberturaMm);
     EEPROM.get(EE_CAL + 5, carretoMm);
-    if (!(aberturaMm > 0 && aberturaMm < 1000)) aberturaMm = ABERTURA_MM;
+    if (!(aberturaMm > 0 && aberturaMm < 5000)) aberturaMm = ABERTURA_MM;
     if (!(carretoMm > 1 && carretoMm < 200))    carretoMm = DIAMETRO_CARRETO_MM;
   }
   calcularPassos();
@@ -304,12 +310,18 @@ void guardarCal() {
   calcularPassos();
 }
 
+// tempo aproximado de abertura (com a rampa)
+float segundosAbrir() {
+  long rampa = min(RAMPA_PASSOS, passosAbrir / 2);
+  return (passosAbrir * (float)INTERVALO_MIN_US + rampa * (float)(INTERVALO_INICIO_US - INTERVALO_MIN_US)) / 1e6;
+}
+
 void mostrarCal() {
-  Serial.print(F("Abertura: ")); Serial.print(aberturaMm, 1);
-  Serial.print(F(" mm, carreto: ")); Serial.print(carretoMm, 1);
-  Serial.print(F(" mm -> ")); Serial.print(passosPorMm(), 1);
-  Serial.print(F(" passos/mm, ")); Serial.print(passosAbrir);
-  Serial.print(F(" passos, ~")); Serial.print(passosAbrir * (INTERVALO_PASSO_US / 1000.0) / 1000.0, 1);
+  Serial.print(F("Abertura: ")); Serial.print(passosAbrir / PASSOS_POR_VOLTA, 2);
+  Serial.print(F(" voltas = ")); Serial.print(aberturaMm, 1);
+  Serial.print(F(" mm (carreto ")); Serial.print(carretoMm, 1);
+  Serial.print(F(" mm), ")); Serial.print(passosAbrir);
+  Serial.print(F(" passos, ~")); Serial.print(segundosAbrir(), 1);
   Serial.print(F(" s. Posicao: ")); Serial.print(posMotor / passosPorMm(), 1); Serial.println(F(" mm"));
 }
 long          alvoMotor = 0;
@@ -335,7 +347,15 @@ void moverPortao() {
     if (bobinasLigadas) bobinas(false);
     return;
   }
-  if (micros() - tPasso < INTERVALO_PASSO_US) return;
+  // rampa: devagar no inicio e no fim do movimento, rapido no meio
+  static long alvoAnt = 0, posInicio = 0;
+  if (alvoMotor != alvoAnt) { alvoAnt = alvoMotor; posInicio = posMotor; }
+  long feitos = labs(posMotor - posInicio), faltam = labs(alvoMotor - posMotor);
+  long n = min(feitos, faltam);
+  unsigned long intervalo = INTERVALO_MIN_US;
+  if (n < RAMPA_PASSOS)
+    intervalo = INTERVALO_INICIO_US - (INTERVALO_INICIO_US - INTERVALO_MIN_US) * n / RAMPA_PASSOS;
+  if (micros() - tPasso < intervalo) return;
   tPasso = micros();
   posMotor += (alvoMotor > posMotor) ? 1 : -1;
   bobinas(true);
@@ -760,7 +780,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  ABERTURA:60, CARRETO:12, CAL, MOVER:5, ZERO, AJUDA"));
+  Serial.println(F("  VOLTAS:5, ABERTURA:60, CARRETO:12, CAL, MOVER:5, ZERO, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -808,6 +828,14 @@ bool comandoAcesso(const char* m) {
     if (v <= 0 || v > (ab ? 999 : 199)) { Serial.println(F("ERRO: valor em mm, ex. ABERTURA:60 ou CARRETO:12")); return true; }
     if (estado != FECHADO) { Serial.println(F("ERRO: feche a maquete primeiro (FECHAR)")); return true; }
     if (ab) aberturaMm = v; else carretoMm = v;
+    guardarCal();
+    Serial.print(F("OK, ")); mostrarCal();
+  }
+  else if (!strncmp(m, "VOLTAS:", 7)) {        // abertura em voltas do motor
+    float v = atof(m + 7);
+    if (v <= 0 || v > 50) { Serial.println(F("ERRO: ex. VOLTAS:5")); return true; }
+    if (estado != FECHADO) { Serial.println(F("ERRO: feche a maquete primeiro (FECHAR)")); return true; }
+    aberturaMm = v * PI * carretoMm;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
   }

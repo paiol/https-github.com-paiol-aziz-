@@ -52,18 +52,24 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 - Fecha sozinha **30 s** depois do último movimento (`FECHO_AUTOMATICO`, `FECHO_AUTO_MS`).
 - Se aparecer alguém enquanto fecha, volta a abrir.
 
-### Calibrar a abertura em mm
+### Abertura: voltas, mm e velocidade
+
+Por defeito o motor dá **5 voltas** para abrir (`VOLTAS_ABRIR = 5`): ~20 s com a rampa de velocidade.
 
 | Comando | Efeito |
 |---|---|
+| `VOLTAS:5` | abertura em voltas do motor |
 | `CARRETO:12` | diâmetro do carreto no eixo do motor (mm) |
 | `ABERTURA:60` | quanto cada metade se afasta (mm) |
 | `CAL` | mostra passos/mm, passos totais, tempo e posição |
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
 
-Os valores ficam na EEPROM. Passos = mm × 4096 ÷ (3,14 × diâmetro do carreto).
-Com 12 mm de carreto e 60 mm de abertura: 6519 passos, ~13 s.
+Os valores ficam na EEPROM. 1 volta = 4076 meios passos (28BYJ-48). Passos = mm × 4076 ÷ (3,14 × diâmetro do carreto).
+
+**Velocidade:** o motor arranca devagar (`INTERVALO_INICIO_US = 2000`), acelera até `INTERVALO_MIN_US = 1000` e trava no fim (`RAMPA_PASSOS = 300`).
+Menor `INTERVALO_MIN_US` = mais rápido. Se o motor vibrar sem rodar, aumentar (1200, 1500). O 28BYJ-48 tem caixa redutora 1:64:
+5 voltas demoram pelo menos ~15–20 s (a 5 V); a versão de 12 V aguenta um pouco mais de velocidade.
 
 ### Torre
 
@@ -75,7 +81,7 @@ Com 12 mm de carreto e 60 mm de abertura: 6519 passos, ~13 s.
 - `+` e `−` das placas ULN2003: fonte com a tensão do motor (ver a etiqueta do motor: **5V** ou **12V**).
   O `−` também ao GND do Mega. **Não** alimentar os motores pelo 5V do Mega.
 - Ligar o Mega com o portão **fechado**: é a posição de partida.
-- A distância de abertura calibra-se em mm (ver acima). `INTERVALO_PASSO_US` muda a velocidade.
+- A distância de abertura define-se em voltas ou em mm, e a velocidade com `INTERVALO_MIN_US` (ver acima).
 - Se uma folha rodar ao contrário, trocar `INVERTER_M1` ou `INVERTER_M2`.
 - O fim de curso (D24), se ativado, para os motores e mostra ALARME.
 - O botão **parar** (D47) ou o comando `PARAR` param o portão a meio; um toque no botão do portão (D22) volta a abrir.
@@ -120,4 +126,4 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `
 2. vMicro: placa **Arduino Mega or Mega 2560**, porta **COM3** (ou a que aparecer).
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
-Uso de memória: ~23,4 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
+Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
