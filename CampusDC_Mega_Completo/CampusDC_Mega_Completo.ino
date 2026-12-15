@@ -97,7 +97,8 @@
      Sem PIR ligado: USAR_PRESENCA = false (pino solto abre a porta
      sozinho).
      O numero do cartao aparece como esta impresso nele
-     (ex.: 0010512820).
+     (ex.: 0010512820). Cartoes ja autorizados no programa:
+     CARTOES_FIXOS (0010511316 e 0010512820).
 
    COMANDOS PELO USB (tablet com cabo OTG ou PC, 9600 baud)
    ----------------------------------------------------------
@@ -552,6 +553,11 @@ void desligarSinal() {
 
 // ================= CARTOES AUTORIZADOS (EEPROM) =================
 const uint8_t MAX_CARTOES = 20, MAGIC_C = 0x5B;
+// cartoes ja autorizados no programa (numero impresso no cartao)
+const uint32_t CARTOES_FIXOS[] = {
+  10511316UL,   // 0010511316  160,25556
+  10512820UL,   // 0010512820  160,27060
+};
 const int     EE_C = 128;                     // depois das mensagens do tablet
 uint32_t cart[MAX_CARTOES];
 uint8_t  numCartoes = 0;
@@ -567,6 +573,14 @@ void lerCartoes() {
   if (EEPROM.read(EE_C) != MAGIC_C) { numCartoes = 0; return; }
   numCartoes = min(EEPROM.read(EE_C + 1), MAX_CARTOES);
   for (uint8_t i = 0; i < numCartoes; i++) EEPROM.get(EE_C + 2 + i * 4, cart[i]);
+}
+
+int8_t juntarCartao(uint32_t c);
+
+// junta os cartoes fixos (se ainda nao estiverem na lista)
+void cartoesFixos() {
+  for (uint8_t i = 0; i < sizeof(CARTOES_FIXOS) / sizeof(CARTOES_FIXOS[0]); i++)
+    juntarCartao(CARTOES_FIXOS[i]);
 }
 
 int8_t procurarCartao(uint32_t c) {
@@ -737,6 +751,7 @@ void iniciarAcesso() {
   attachInterrupt(digitalPinToInterrupt(PIN_WG_D0), wgZero, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_WG_D1), wgUm, FALLING);
   lerCartoes();
+  cartoesFixos();
   Serial.print(F("Leitor Wiegand em D20/D21. Cartoes autorizados: ")); Serial.println(numCartoes);
 }
 
