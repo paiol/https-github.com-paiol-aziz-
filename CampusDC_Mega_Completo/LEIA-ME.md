@@ -57,19 +57,25 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura: voltas, mm e velocidade
 
-Por defeito o motor dá **40 voltas** para abrir (`VOLTAS_ABRIR = 40`): ~1 min 55 s com `VEL:700` (e o mesmo para fechar).
+**Mecânica: varão roscado M10, passo 1,75 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,75 mm por volta** (`MM_POR_VOLTA = 1.75`).
+Eixo do motor (5 mm) ao varão (10 mm): acoplador flexível 5×10 mm.
+
+Por defeito a abertura é de **30 cm** (`ABERTURA_MM = 300`) = **171,4 voltas** do motor: **~8 min** com `VEL:700` (e o mesmo para fechar). Velocidade da porca: ~0,6 mm/s.
+
+> O 28BYJ-48 com varão M10 é lento para 30 cm. Para abrir em menos de 1 min: varão trapezoidal T8 (8 mm/volta, ~1 min 45 s com este motor), correia GT2 com polia de 20 dentes (40 mm/volta, ~22 s), ou motor NEMA 17 com driver A4988 a 12 V (o M10 a ~300 rpm abre 30 cm em ~35 s).
 
 | Comando | Efeito |
 |---|---|
-| `VOLTAS:5` | abertura em voltas do motor |
-| `CARRETO:12` | diâmetro do carreto no eixo do motor (mm) |
-| `ABERTURA:60` | quanto cada metade se afasta (mm) |
+| `VOLTAS:40` | abertura em voltas do motor (40 × 1,75 = 70 mm) |
+| `ABERTURA:70` | quanto cada metade se afasta (mm) |
+| `ROSCA:1.75` | passo do varão roscado (mm por volta) |
+| `CARRETO:12` | só se trocar o varão por um carreto: diâmetro em mm |
 | `VEL:700` | velocidade máxima (µs por passo; menor = mais rápido) |
 | `CAL` | mostra passos/mm, passos totais, tempo, posição e velocidade |
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
 
-Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Passos = mm × 4075,77 ÷ (3,14 × diâmetro do carreto).
+Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Passos = mm × 4075,77 ÷ 1,75 (varão M10) ≈ 2329 passos por mm.
 
 **Motor (etiqueta): 28BYJ-48 5VDC.** Bobinas de ~50 Ω, ~0,1 A cada; em meio passo ficam 2 ligadas (~0,2 A por motor).
 - Alimentar as placas ULN2003 com **5 V** (nunca 12 V: aquece e queima). Com a fonte de 12 V, usar um conversor 12→5 V (ex.: LM2596 regulado para 5,0 V, 2 A); − ao GND do Mega.
