@@ -85,7 +85,7 @@
      A maquete abre pelo corredor: cada motor
      afasta uma metade (modulo A / modulo B) com um varao roscado
      M10 (passo 1,75 mm) e uma porca: 1 volta = 1,75 mm.
-     Eixo do motor (5 mm) ao varao (6 mm): acoplador flexivel
+     Eixo do motor (5 mm) ao varao (10 mm): acoplador flexivel
      5x10 mm. A porca nao pode rodar (presa a metade da maquete).
 
    CALIBRAR A ABERTURA EM MM
@@ -153,7 +153,7 @@
      APAGAR_CARTOES              -> apaga todos os cartoes
      ABRIR1                      -> abre a porta do DC
      PORTA                       -> estado da porta e da fechadura
-     VOLTAS:5                    -> abertura em voltas do motor
+     VOLTAS:57.1                 -> abertura em voltas do motor
      ABERTURA:100 / ROSCA:1.75   -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
