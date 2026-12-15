@@ -54,7 +54,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura: voltas, mm e velocidade
 
-Por defeito o motor dá **5 voltas** para abrir (`VOLTAS_ABRIR = 5`): ~20 s com a rampa de velocidade.
+Por defeito o motor dá **5 voltas** para abrir (`VOLTAS_ABRIR = 5`): ~17 s com a rampa de velocidade.
 
 | Comando | Efeito |
 |---|---|
@@ -67,7 +67,7 @@ Por defeito o motor dá **5 voltas** para abrir (`VOLTAS_ABRIR = 5`): ~20 s com 
 
 Os valores ficam na EEPROM. 1 volta = 4076 meios passos (28BYJ-48). Passos = mm × 4076 ÷ (3,14 × diâmetro do carreto).
 
-**Velocidade:** o motor arranca devagar (`INTERVALO_INICIO_US = 2000`), acelera até `INTERVALO_MIN_US = 1000` e trava no fim (`RAMPA_PASSOS = 300`).
+**Velocidade:** o motor arranca devagar (`INTERVALO_INICIO_US = 2000`), acelera até `INTERVALO_MIN_US = 800` e trava no fim (`RAMPA_PASSOS = 300`).
 Menor `INTERVALO_MIN_US` = mais rápido. Se o motor vibrar sem rodar, aumentar (1200, 1500). O 28BYJ-48 tem caixa redutora 1:64:
 5 voltas demoram pelo menos ~15–20 s (a 5 V); a versão de 12 V aguenta um pouco mais de velocidade.
 

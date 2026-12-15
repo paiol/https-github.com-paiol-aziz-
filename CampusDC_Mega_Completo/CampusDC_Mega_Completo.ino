@@ -148,7 +148,7 @@ const float    ABERTURA_MM = VOLTAS_ABRIR * PI * DIAMETRO_CARRETO_MM;  // = 5 vo
 const float    PASSOS_POR_VOLTA = 4076.0;     // 28BYJ-48 em meio passo (caixa 1:63,7)
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim
 const unsigned long INTERVALO_INICIO_US = 2000UL;  // no arranque e no fim
-const unsigned long INTERVALO_MIN_US    = 1000UL;  // velocidade maxima (menor = mais rapido)
+const unsigned long INTERVALO_MIN_US    = 800UL;   // velocidade maxima (menor = mais rapido; se falhar: 1000)
 const long          RAMPA_PASSOS        = 300;     // passos para acelerar / travar
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
