@@ -102,6 +102,9 @@
 
    ABERTURA AUTOMATICA
    ----------------------------------------------------------
+     CARTAO: 1.a vez abre a maquete; com a maquete aberta (ou a
+     abrir), passar outra vez o cartao FECHA a maquete e tranca a
+     porta (CARTAO_FECHA). Os botoes continuam a funcionar.
      Abre sozinha (motor a funcionar) ao aproximar um cartao
      gravado (autorizado) do leitor ou quando um sensor de presenca ve alguem: o PIR da
      porta (D34) ou o PIR dos visitantes (D35).
@@ -230,6 +233,7 @@ const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao co
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
 const bool     ABRIR_COM_CARTAO   = true;     // cartao autorizado abre a maquete
+const bool     CARTAO_FECHA       = true;     // com a maquete aberta, o mesmo cartao fecha-a
 const bool     QUALQUER_CARTAO_ABRE_MAQUETE = false; // true: qualquer cartao poe o motor a abrir (false: so os gravados)
                                                      // (a fechadura do DC so abre com cartao autorizado)
 const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
@@ -511,7 +515,11 @@ void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
   if (e == ABRINDO)  definirAlvo(passosAbrir);
-  if (e == FECHANDO) definirAlvo(0);
+  if (e == FECHANDO) {                         // volta sempre o que avancou (ate a posicao 0)
+    definirAlvo(0);
+    Serial.print(F("A recuar ")); Serial.print(posAtual() / passosPorMm(), 1);
+    Serial.print(F(" mm (~")); Serial.print(posAtual() * (intervaloMin / 1e6), 0); Serial.println(F(" s), o mesmo que avancou"));
+  }
   if (e == ERRO || e == PARADO) pararMotor();  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
   const char* txt = nullptr;
@@ -858,6 +866,14 @@ void cartaoLido(uint32_t c) {
     return;
   }
   int8_t i = procurarCartao(c);
+  if (i >= 0 && CARTAO_FECHA && (estado == ABERTO || estado == ABRINDO)) {
+    // maquete aberta (ou a abrir): o cartao fecha-a e tranca a porta
+    Serial.print(F("FECHAR:CARTAO:")); Serial.println(t);
+    if (fechaduraAberta) trancar();
+    sinalLeitor(true);
+    mudarEstado(FECHANDO);                    // LCD: A FECHAR...
+    return;
+  }
   if (i >= 0) {
     if (CARTAO_ABRE_PORTA) abrirPorta();
     Serial.print(F("ENTRADA:DC:")); Serial.println(t);

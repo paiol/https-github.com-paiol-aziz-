@@ -161,3 +161,8 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - D22: abre; outro toque fecha a maquete **e tranca a porta do DC** (também a meio do movimento). Sem toque, a maquete fecha sozinha 10 s depois de abrir e a fechadura tranca sozinha 10 s depois de abrir.
 - Fecho automático: **10 s depois de acabar de abrir**. Com 12 cm a abertura demora ~3 min 30 s; para testar use `ABERTURA:5` (~9 s).
 - PIR (D34/D35) e contacto da porta (D36) estão desligados no programa (`USAR_PRESENCA`, `USAR_PIR_MAQUETE`, `USAR_CONTACTO = false`): pinos soltos davam sinais falsos que reabriam a maquete. Pôr `true` quando estiverem ligados.
+
+### Fechar com o cartão
+- Com a maquete fechada, o cartão autorizado **abre**. Com a maquete aberta (ou a meio da abertura), o mesmo cartão **fecha** e tranca a porta (`CARTAO_FECHA = true`). Os botões continuam a funcionar.
+- Ao fechar (cartão, botão ou automático), a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
+- O leitor ignora o mesmo cartão durante 3 s (para não abrir e fechar de seguida).
