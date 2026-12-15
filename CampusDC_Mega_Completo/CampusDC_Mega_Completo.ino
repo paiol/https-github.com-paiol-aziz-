@@ -37,6 +37,13 @@
        D47 parar : para os motores da maquete (toque no D22 continua)
        D48 msg   : passa logo para a mensagem seguinte no LCD
      LED do Mega (D13) = maquete aberta.
+     LUZES LED (fio de cobre, caixa de 2 pilhas AA): acendem quando a
+     maquete comeca a abrir e apagam quando acaba de fechar.
+       Modulo de rele de 2 canais: VCC -> 5V, GND -> GND,
+       IN1 e IN2 -> D31 (os dois no mesmo pino).
+       Cada caixa de pilhas: interruptor da caixa em OFF e os 2 fios
+       soldados aos terminais do interruptor -> COM e NO de um rele
+       (o rele faz de interruptor; as pilhas continuam a alimentar).
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
      MOTORES A 12 V COM AS PLACAS ULN2003 (DRIVER = DRIVER_ULN2003,
@@ -158,6 +165,7 @@
      VEL:1500                    -> velocidade maxima (us por passo;
                                     menor = mais rapido, 100..3000)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
+     LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
    corrente).
@@ -183,6 +191,9 @@ const uint8_t  PIN_BT_PARAR = 47;    // botao para parar a maquete, para GND
 const uint8_t  PIN_BT_MSG   = 48;    // botao "mensagem seguinte", para GND
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
+// luzes LED (fio de cobre com pilhas) acendem quando a maquete abre
+const uint8_t  PIN_LUZES     = 31;            // IN1 e IN2 do modulo de rele das luzes
+const uint8_t  LUZES_LIGADO  = LOW;           // modulo de rele normal: liga com LOW
 // ---- motores: escolher o driver e o motor ----
 const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1;
 const uint8_t  DRIVER = DRIVER_ULN2003;       // placas ULN2003 (as que temos) / A4988
@@ -496,6 +507,13 @@ ISR(TIMER5_COMPA_vect) {
 // ---------------- abrir maquete ----------------
 void processar(const char* m);
 
+// luzes LED da maquete (rele em D31)
+void luzes(bool ligar) {
+  static int8_t ant = -1;
+  digitalWrite(PIN_LUZES, ligar ? LUZES_LIGADO : !LUZES_LIGADO);
+  if (ant != (int8_t)ligar) { Serial.println(ligar ? F("LUZES:ACESAS") : F("LUZES:APAGADAS")); ant = ligar; }
+}
+
 void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
@@ -507,6 +525,7 @@ void mudarEstado(uint8_t e) {
   }
   if (e == ERRO || e == PARADO) pararMotor();  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
+  luzes(e != FECHADO);                         // acesas desde que comeca a abrir ate fechar
   const char* txt = nullptr;
   switch (e) {
     case ABRINDO:  txt = "ESTADO:ABRINDO";  break;
@@ -941,7 +960,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:1500, CAL, MOVER:5, ZERO, ENTRADAS, AJUDA"));
+  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:1500, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1016,6 +1035,8 @@ bool comandoAcesso(const char* m) {
     definirAlvo(posAtual() + lround(atof(m + 6) * passosPorMm()));
     Serial.println(F("OK, a mover"));
   }
+  else if (!strcmp(m, "LUZES:1")) luzes(true);    // teste das luzes
+  else if (!strcmp(m, "LUZES:0")) luzes(false);
   else if (!strcmp(m, "ZERO")) {              // posicao atual = fechada
     noInterrupts(); posMotor = alvoMotor = 0; interrupts();
     estado = FECHADO;
@@ -1105,6 +1126,8 @@ void setup() {
   iniciarBotoes();
   pinMode(PIN_FIM, INPUT_PULLUP);
   pinMode(PIN_LED_ABERTO, OUTPUT);
+  digitalWrite(PIN_LUZES, !LUZES_LIGADO);      // apagadas antes de ser saida
+  pinMode(PIN_LUZES, OUTPUT);
   for (uint8_t k = 0; k < 4; k++) { pinMode(PIN_M1[k], OUTPUT); pinMode(PIN_M2[k], OUTPUT); }
   bobinas(false);
   iniciarTemporizador();

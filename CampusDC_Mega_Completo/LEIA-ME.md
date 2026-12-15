@@ -162,3 +162,9 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - Maquete fechada (ou parada): o cartão autorizado ou o D22 **abre**. Maquete aberta (ou a meio da abertura): o cartão ou o D22 **fecha** e tranca a porta. O botão D32 e o fecho automático foram removidos.
 - Ao fechar, a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
 - O leitor ignora o mesmo cartão durante 3 s (para não abrir e fechar de seguida).
+
+### Luzes LED da maquete (fio de cobre com pilhas)
+- Acendem quando a maquete **começa a abrir** e apagam quando **acaba de fechar**.
+- Módulo de relé de 2 canais: VCC → 5V, GND → GND, **IN1 e IN2 → D31** (os dois no mesmo pino).
+- Em cada caixa de pilhas: interruptor da caixa em **OFF** e 2 fios soldados aos 2 terminais do interruptor → **COM** e **NO** de um relé. O relé faz de interruptor e as pilhas continuam a alimentar as luzes (não ligar as luzes aos 5 V do Mega).
+- Teste pelo Monitor Série: `LUZES:1` acende, `LUZES:0` apaga.
