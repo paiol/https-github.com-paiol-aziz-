@@ -165,6 +165,6 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 
 ### Luzes LED da maquete (fio de cobre com pilhas)
 - Acendem quando a maquete **começa a abrir** e apagam quando **acaba de fechar**.
-- Módulo de relé de 2 canais: VCC → 5V, GND → GND, **IN1 e IN2 → D31** (os dois no mesmo pino).
+- Módulo de relé de 2 canais: VCC → 5V, GND → GND, **IN1 → D31** (luzes 1), **IN2 → D33** (luzes 2).
 - Em cada caixa de pilhas: interruptor da caixa em **OFF** e 2 fios soldados aos 2 terminais do interruptor → **COM** e **NO** de um relé. O relé faz de interruptor e as pilhas continuam a alimentar as luzes (não ligar as luzes aos 5 V do Mega).
 - Teste pelo Monitor Série: `LUZES:1` acende, `LUZES:0` apaga.
