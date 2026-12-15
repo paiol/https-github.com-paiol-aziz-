@@ -57,14 +57,15 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura: voltas, mm e velocidade
 
-Por defeito o motor dá **40 voltas** para abrir (`VOLTAS_ABRIR = 40`): ~2 min 45 s com a velocidade máxima do motor de 5 V (e o mesmo para fechar).
+Por defeito o motor dá **40 voltas** para abrir (`VOLTAS_ABRIR = 40`): ~1 min 55 s com `VEL:700` (e o mesmo para fechar).
 
 | Comando | Efeito |
 |---|---|
 | `VOLTAS:5` | abertura em voltas do motor |
 | `CARRETO:12` | diâmetro do carreto no eixo do motor (mm) |
 | `ABERTURA:60` | quanto cada metade se afasta (mm) |
-| `CAL` | mostra passos/mm, passos totais, tempo e posição |
+| `VEL:700` | velocidade máxima (µs por passo; menor = mais rápido) |
+| `CAL` | mostra passos/mm, passos totais, tempo, posição e velocidade |
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
 
@@ -72,8 +73,11 @@ Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,6
 
 **Motor (etiqueta): 28BYJ-48 5VDC.** Bobinas de ~50 Ω, ~0,1 A cada; em meio passo ficam 2 ligadas (~0,2 A por motor).
 - Alimentar as placas ULN2003 com **5 V** (nunca 12 V: aquece e queima). Com a fonte de 12 V, usar um conversor 12→5 V (ex.: LM2596 regulado para 5,0 V, 2 A); − ao GND do Mega.
-- **Velocidade** ajustada ao motor: arranca a 500 passos/s (`INTERVALO_INICIO_US = 2000`), acelera até 1000 passos/s (`INTERVALO_MIN_US = 1000`, ~15 rpm, o máximo seguro a 5 V com carga) e trava no fim (`RAMPA_PASSOS = 400`).
-- Se perder passos ou vibrar: 1200. Mais rápido (pode falhar com carga): 800.
+- Os passos são dados por uma **interrupção do temporizador 5**: o LCD, o leitor e o USB nunca atrasam o motor, por isso pode andar no máximo sem perder passos.
+- **Velocidade**: arranca a 500 passos/s (`INTERVALO_INICIO_US = 2000`), acelera em linha reta durante 800 passos (`RAMPA_PASSOS`) até `VEL` e trava no fim.
+- Por defeito `VEL:700` = 1430 passos/s ≈ 21 rpm (perto do máximo de um 28BYJ-48 a 5 V).
+- **Encontrar o máximo da tua maquete** (fica na EEPROM, sem compilar): escrever `VEL:650`, `ABRIR`, `FECHAR`; se andar bem, `VEL:600`… Quando vibrar ou parar sem rodar, voltar ao último que funcionou e somar 50 de margem.
+- Valores: 400 (limite) .. 3000 (devagar). `CAL` mostra a velocidade em passos/s e rpm.
 - As bobinas desligam-se com o motor parado (não aquece; a caixa redutora segura a posição).
 
 ### Torre

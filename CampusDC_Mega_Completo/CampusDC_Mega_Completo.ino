@@ -122,6 +122,8 @@
      VOLTAS:5                    -> abertura em voltas do motor
      ABERTURA:60 / CARRETO:12    -> calibrar a abertura em mm
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
+     VEL:700                     -> velocidade maxima (us por passo;
+                                    menor = mais rapido, 400..3000)
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
    corrente).
@@ -160,11 +162,13 @@ const float    VOLTAS_ABRIR = 40.0;           // voltas do motor para abrir
 const float    DIAMETRO_CARRETO_MM = 12.0;    // carreto no eixo do motor
 const float    ABERTURA_MM = VOLTAS_ABRIR * PI * DIAMETRO_CARRETO_MM;  // = 40 voltas
 const float    PASSOS_POR_VOLTA = 4075.77;    // 28BYJ-48 em meio passo (64 x 63,68)
-// velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim
+// velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim.
+// Os passos sao dados pelo temporizador 5 (interrupcao): o LCD, o leitor e o
+// USB nunca atrasam o motor, por isso pode ir ao maximo sem perder passos.
 const unsigned long INTERVALO_INICIO_US = 2000UL;  // arranque e fim: 500 passos/s (nao perde passos)
-const unsigned long INTERVALO_MIN_US    = 1000UL;  // maximo do motor de 5 V com carga: 1000 passos/s
-                                                   // (800 = mais rapido mas pode falhar passos; 1200 = mais forca)
-const long          RAMPA_PASSOS        = 400;     // passos para acelerar / travar (suave)
+const unsigned long INTERVALO_MIN_US    = 700UL;   // velocidade maxima (~1430 passos/s, ~21 rpm)
+                                                   // muda-se pelo USB: VEL:650 (mais rapido) / VEL:900 (mais forca)
+const long          RAMPA_PASSOS        = 800;     // passos para acelerar / travar (rampa longa = chega mais alto)
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
@@ -302,11 +306,19 @@ void evento(const char* l1, const char* l2) {
 
 // ---------------- motores da maquete ----------------
 const uint8_t MEIO_PASSO[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
-long          posMotor = 0;     // 0 = fechado, passosAbrir = aberto
+volatile long posMotor = 0;     // 0 = fechado, passosAbrir = aberto (mudado na interrupcao)
+volatile long alvoMotor = 0;
+volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, carretoMm = DIAMETRO_CARRETO_MM;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x6E;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x6F;   // mudou: valores antigos sao ignorados
+
+// leituras / escritas seguras (o motor anda dentro da interrupcao)
+long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
+void definirAlvo(long a) { noInterrupts(); alvoMotor = a; interrupts(); }
+void pararMotor() { noInterrupts(); alvoMotor = posMotor; interrupts(); }
+bool motorParado() { noInterrupts(); bool p = (posMotor == alvoMotor); interrupts(); return p; }
 
 float passosPorMm() { return PASSOS_POR_VOLTA / (PI * carretoMm); }
 
@@ -316,8 +328,10 @@ void lerCal() {
   if (EEPROM.read(EE_CAL) == MAGIC_CAL) {
     EEPROM.get(EE_CAL + 1, aberturaMm);
     EEPROM.get(EE_CAL + 5, carretoMm);
+    uint16_t v; EEPROM.get(EE_CAL + 9, v);
     if (!(aberturaMm > 0 && aberturaMm < 5000)) aberturaMm = ABERTURA_MM;
     if (!(carretoMm > 1 && carretoMm < 200))    carretoMm = DIAMETRO_CARRETO_MM;
+    if (v >= 400 && v <= 3000) intervaloMin = v;
   }
   calcularPassos();
 }
@@ -326,13 +340,22 @@ void guardarCal() {
   EEPROM.update(EE_CAL, MAGIC_CAL);
   EEPROM.put(EE_CAL + 1, aberturaMm);
   EEPROM.put(EE_CAL + 5, carretoMm);
+  EEPROM.put(EE_CAL + 9, (uint16_t)intervaloMin);
   calcularPassos();
 }
 
-// tempo aproximado de abertura (com a rampa)
+// velocidade (passos/s) a n passos do inicio ou do fim: sobe em linha reta
+float velInicio() { return 1e6 / INTERVALO_INICIO_US; }
+float velMax()    { return 1e6 / max((unsigned long)intervaloMin, 1UL); }
+
+// tempo aproximado de abertura (acelera, velocidade maxima, trava)
 float segundosAbrir() {
+  float v0 = velInicio(), v1 = max(velMax(), v0);
   long rampa = min(RAMPA_PASSOS, passosAbrir / 2);
-  return (passosAbrir * (float)INTERVALO_MIN_US + rampa * (float)(INTERVALO_INICIO_US - INTERVALO_MIN_US)) / 1e6;
+  float k = (v1 - v0) / RAMPA_PASSOS;
+  float vTopo = v0 + k * rampa;
+  float tRampa = (k > 0) ? log(vTopo / v0) / k : rampa / v0;
+  return 2 * tRampa + (passosAbrir - 2 * rampa) / vTopo;
 }
 
 void mostrarCal() {
@@ -341,10 +364,11 @@ void mostrarCal() {
   Serial.print(F(" mm (carreto ")); Serial.print(carretoMm, 1);
   Serial.print(F(" mm), ")); Serial.print(passosAbrir);
   Serial.print(F(" passos, ~")); Serial.print(segundosAbrir(), 1);
-  Serial.print(F(" s. Posicao: ")); Serial.print(posMotor / passosPorMm(), 1); Serial.println(F(" mm"));
+  Serial.print(F(" s. Posicao: ")); Serial.print(posAtual() / passosPorMm(), 1); Serial.println(F(" mm"));
+  Serial.print(F("Velocidade: VEL:")); Serial.print(intervaloMin);
+  Serial.print(F(" us = ")); Serial.print(velMax(), 0);
+  Serial.print(F(" passos/s = ")); Serial.print(velMax() * 60 / PASSOS_POR_VOLTA, 1); Serial.println(F(" rpm"));
 }
-long          alvoMotor = 0;
-unsigned long tPasso = 0;
 bool          bobinasLigadas = false;
 
 void escreverMotor(const uint8_t* pinos, uint8_t bits) {
@@ -360,24 +384,36 @@ void bobinas(bool ligar) {
   bobinasLigadas = ligar;
 }
 
-// chamado no loop: da um passo de cada vez, sem parar o resto do programa
-void moverMaquete() {
+// temporizador 5 (pinos 44/45/46 so usados como digitais): conta a 2 MHz
+void iniciarTemporizador() {
+  noInterrupts();
+  TCCR5A = 0;
+  TCCR5B = (1 << WGM52) | (1 << CS51);   // CTC, prescaler 8 -> 0,5 us
+  TCNT5  = 0;
+  OCR5A  = 1999;                         // 1 ms ate ao primeiro passo
+  TIMSK5 |= (1 << OCIE5A);
+  interrupts();
+}
+
+// interrupcao: da um passo e marca a hora do passo seguinte
+ISR(TIMER5_COMPA_vect) {
+  static long alvoAnt = 0, posInicio = 0;
   if (posMotor == alvoMotor) {
-    if (bobinasLigadas) bobinas(false);
+    if (bobinasLigadas) bobinas(false);   // parado: bobinas desligadas (nao aquece)
+    alvoAnt = alvoMotor; posInicio = posMotor;
+    OCR5A = 1999;                         // volta a ver daqui a 1 ms
     return;
   }
-  // rampa: devagar no inicio e no fim do movimento, rapido no meio
-  static long alvoAnt = 0, posInicio = 0;
   if (alvoMotor != alvoAnt) { alvoAnt = alvoMotor; posInicio = posMotor; }
-  long feitos = labs(posMotor - posInicio), faltam = labs(alvoMotor - posMotor);
-  long n = min(feitos, faltam);
-  unsigned long intervalo = INTERVALO_MIN_US;
-  if (n < RAMPA_PASSOS)
-    intervalo = INTERVALO_INICIO_US - (INTERVALO_INICIO_US - INTERVALO_MIN_US) * n / RAMPA_PASSOS;
-  if (micros() - tPasso < intervalo) return;
-  tPasso = micros();
   posMotor += (alvoMotor > posMotor) ? 1 : -1;
   bobinas(true);
+  // rampa: velocidade sobe em linha reta no inicio e desce no fim
+  long feitos = labs(posMotor - posInicio), faltam = labs(alvoMotor - posMotor);
+  unsigned long n = min(feitos, faltam);
+  unsigned long v0 = 1000000UL / INTERVALO_INICIO_US, v1 = 1000000UL / intervaloMin;
+  unsigned long v = v1;                   // VEL lento (> 2000 us): sem rampa
+  if (v1 > v0 && n < (unsigned long)RAMPA_PASSOS) v = v0 + (v1 - v0) * n / RAMPA_PASSOS;
+  OCR5A = (uint16_t)(2000000UL / v) - 1;  // proximo passo daqui a 1/v segundos
 }
 
 // ---------------- abrir maquete ----------------
@@ -386,9 +422,9 @@ void processar(const char* m);
 void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
-  if (e == ABRINDO)  alvoMotor = passosAbrir;
-  if (e == FECHANDO) alvoMotor = 0;
-  if (e == ERRO || e == PARADO) alvoMotor = posMotor;  // para os motores
+  if (e == ABRINDO)  definirAlvo(passosAbrir);
+  if (e == FECHANDO) definirAlvo(0);
+  if (e == ERRO || e == PARADO) pararMotor();  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
   const char* txt = nullptr;
   switch (e) {
@@ -829,7 +865,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:5, ABERTURA:60, CARRETO:12, CAL, MOVER:5, ZERO, AJUDA"));
+  Serial.println(F("  VOLTAS:5, ABERTURA:60, CARRETO:12, VEL:700, CAL, MOVER:5, ZERO, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -888,14 +924,21 @@ bool comandoAcesso(const char* m) {
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
   }
+  else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
+    long v = atol(m + 4);
+    if (v < 400 || v > 3000) { Serial.println(F("ERRO: ex. VEL:700 (400 = mais rapido .. 3000 = devagar)")); return true; }
+    intervaloMin = v;
+    guardarCal();
+    Serial.print(F("OK, ")); mostrarCal();
+  }
   else if (!strcmp(m, "CAL")) mostrarCal();
   else if (!strncmp(m, "MOVER:", 6)) {        // acerto fino da posicao
     if (estado == ABRINDO || estado == FECHANDO) { Serial.println(F("ERRO: espere que pare")); return true; }
-    alvoMotor = posMotor + lround(atof(m + 6) * passosPorMm());
+    definirAlvo(posAtual() + lround(atof(m + 6) * passosPorMm()));
     Serial.println(F("OK, a mover"));
   }
   else if (!strcmp(m, "ZERO")) {              // posicao atual = fechada
-    posMotor = alvoMotor = 0;
+    noInterrupts(); posMotor = alvoMotor = 0; interrupts();
     estado = FECHADO;
     digitalWrite(PIN_LED_ABERTO, LOW);
     Serial.println(F("OK, posicao atual = fechada"));
@@ -972,6 +1015,7 @@ void setup() {
   pinMode(PIN_LED_ABERTO, OUTPUT);
   for (uint8_t k = 0; k < 4; k++) { pinMode(PIN_M1[k], OUTPUT); pinMode(PIN_M2[k], OUTPUT); }
   bobinas(false);
+  iniciarTemporizador();
   Serial.println(F("Campus DC Natal (Mega completo)"));
   lerCal();
   mostrarCal();
@@ -994,9 +1038,8 @@ void loop() {
   tratarAutomatico();
   atualizarTorre();
 
-  // motores da maquete e fim do movimento
-  moverMaquete();
-  if ((estado == ABRINDO || estado == FECHANDO) && posMotor == alvoMotor)
+  // fim do movimento (os passos sao dados pela interrupcao do temporizador 5)
+  if ((estado == ABRINDO || estado == FECHANDO) && motorParado())
     mudarEstado(estado == ABRINDO ? ABERTO : FECHADO);
   // alarme: fim de curso ativo durante o movimento
   if (USAR_FIM_DE_CURSO && (estado == ABRINDO || estado == FECHANDO) && digitalRead(PIN_FIM) == LOW)
