@@ -84,16 +84,16 @@
      Ligar o Mega com a maquete FECHADA (e a posicao de partida).
      A maquete abre pelo corredor: cada motor
      afasta uma metade (modulo A / modulo B) com um varao roscado
-     M10 (passo 1,75 mm) e uma porca: 1 volta = 1,75 mm.
-     Eixo do motor (5 mm) ao varao (10 mm): acoplador flexivel
-     5x10 mm. A porca nao pode rodar (presa a metade da maquete).
+     M6 (passo 1,0 mm) e uma porca: 1 volta = 1,0 mm.
+     Eixo do motor (5 mm) ao varao (6 mm): acoplador flexivel
+     5x6 mm. A porca nao pode rodar (presa a metade da maquete).
 
    CALIBRAR A ABERTURA EM MM
    ----------------------------------------------------------
-     ABERTURA_MM = 300 (30 cm) -> VOLTAS_ABRIR = 171,4 voltas.
+     ABERTURA_MM = 300 (30 cm) -> VOLTAS_ABRIR = 300 voltas.
      ABERTURA_MM = quanto cada metade se afasta; MM_POR_VOLTA =
-     avanco por volta do motor (varao M10: passo 1,75 mm). Pelo USB
-     (fica na EEPROM): ABERTURA:300, VOLTAS:171.4, ROSCA:1.75 (passo do
+     avanco por volta do motor (varao M6: passo 1,0 mm). Pelo USB
+     (fica na EEPROM): ABERTURA:300, VOLTAS:300, ROSCA:1 (passo do
      varao) ou CARRETO:12 (se usar carreto), CAL (mostra),
      MOVER:5 / MOVER:-5 (anda 5 mm, para acertar), ZERO (posicao
      atual = fechada).
@@ -154,7 +154,7 @@
      ABRIR1                      -> abre a porta do DC
      PORTA                       -> estado da porta e da fechadura
      VOLTAS:5                    -> abertura em voltas do motor
-     ABERTURA:70 / ROSCA:1.75    -> abertura em mm / passo do varao
+     ABERTURA:300 / ROSCA:1      -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
      VEL:900                     -> velocidade maxima (us por passo;
@@ -201,8 +201,8 @@ const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // motor 2
 // NEMA 17: 200 passos por volta; em 1/4 de passo 800.
 // abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
 const float    ABERTURA_MM = 300.0;           // abertura de cada metade: 30 cm
-const float    MM_POR_VOLTA = 1.75;           // varao roscado M10: passo 1,75 mm por volta
-const float    VOLTAS_ABRIR = ABERTURA_MM / MM_POR_VOLTA;  // 300 / 1,75 = 171,4 voltas
+const float    MM_POR_VOLTA = 1.0;            // varao roscado M6: passo 1,0 mm por volta
+const float    VOLTAS_ABRIR = ABERTURA_MM / MM_POR_VOLTA;  // 300 / 1,0 = 300 voltas
 const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_A4988 && MOTOR == MOTOR_NEMA17) ? 800.0
                                 : ULN_12V ? 2037.886      // passo inteiro (2 bobinas)
                                 : 4075.77;                // meio passo
@@ -214,7 +214,7 @@ const unsigned long INTERVALO_INICIO_US = ULN_12V ? 2500UL : 2000UL;  // arranqu
 //   ULN2003 5 V + 28BYJ  : 700 us (meio passo)    = ~21 rpm
 //   ULN2003 12 V + resist: 900 us (passo inteiro) = ~33 rpm
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
-//   A4988 12 V + NEMA 17 : 250 us = 300 rpm (30 cm com varao M10 em ~35 s)
+//   A4988 12 V + NEMA 17 : 250 us = 300 rpm (30 cm com varao M6 em ~1 min)
 const unsigned long INTERVALO_MIN_US    = ULN_12V ? 900UL : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
 const long          RAMPA_PASSOS        = ULN_12V ? 600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
@@ -363,7 +363,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x73;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x74;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -945,7 +945,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:40, ABERTURA:300, ROSCA:1.75, CARRETO:12, VEL:900, CAL, MOVER:5, ZERO, AJUDA"));
+  Serial.println(F("  VOLTAS:300, ABERTURA:300, ROSCA:1, CARRETO:12, VEL:900, CAL, MOVER:5, ZERO, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -991,7 +991,7 @@ bool comandoAcesso(const char* m) {
     char tipo = m[0];                          // A = abertura, R = rosca, C = carreto
     float v = atof(strchr(m, ':') + 1);
     float maximo = (tipo == 'A') ? 999 : (tipo == 'R') ? 50 : 199;
-    if (v < 0.2 || v > maximo) { Serial.println(F("ERRO: valor em mm, ex. ABERTURA:70, ROSCA:1.75 ou CARRETO:12")); return true; }
+    if (v < 0.2 || v > maximo) { Serial.println(F("ERRO: valor em mm, ex. ABERTURA:300, ROSCA:1 ou CARRETO:12")); return true; }
     if (estado != FECHADO) { Serial.println(F("ERRO: feche a maquete primeiro (FECHAR)")); return true; }
     float voltas = aberturaMm / mmPorVolta;    // ao mudar a rosca mantem as voltas
     if (tipo == 'A') aberturaMm = v;
