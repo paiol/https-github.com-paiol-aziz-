@@ -7,8 +7,8 @@
      - mensagens no LCD 1602 e comandos do tablet (EEPROM)
      - abrir maquete (motores), botoes e fim de curso
      - controlo de acesso da porta do DC: leitor de cartoes de
-       125 kHz com saida Wiegand (12 V), sensor de presenca (PIR)
-       e rele da fechadura
+       125 kHz com saida Wiegand (12 V) e rele da fechadura
+     - luzes LED da maquete (rele em D31)
    (versao sem painel solar)
    Bibliotecas: LiquidCrystal v1.0.7 (copia na pasta do projeto,
    licenca em LiquidCrystal_LICENSE.txt) e EEPROM (vem com o Mega).
@@ -1041,6 +1041,7 @@ bool comandoAcesso(const char* m) {
     noInterrupts(); posMotor = alvoMotor = 0; interrupts();
     estado = FECHADO;
     digitalWrite(PIN_LED_ABERTO, LOW);
+    luzes(false);
     Serial.println(F("OK, posicao atual = fechada"));
   }
   else if (!strcmp(m, "ENTRADAS")) {          // diagnostico: estado de botoes e sensores
