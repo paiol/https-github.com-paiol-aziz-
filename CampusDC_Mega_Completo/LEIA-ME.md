@@ -57,25 +57,25 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura: voltas, mm e velocidade
 
-**Mecânica: varão roscado M6, passo 1,0 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,0 mm por volta** (`MM_POR_VOLTA = 1.0`).
-Eixo do motor (5 mm) ao varão (10 mm): acoplador flexível 5×6 mm.
+**Mecânica: varão roscado M10, passo 1,75 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,75 mm por volta** (`MM_POR_VOLTA = 1.75`). Pôr massa / óleo de silicone no varão.
+Eixo do motor (5 mm) ao varão (10 mm): acoplador flexível 5×10 mm.
 
-Por defeito a abertura é de **30 cm** (`ABERTURA_MM = 300`) = **300 voltas** do motor: **~9 min** a 12 V com resistência (`VEL:900`), ~14 min a 5 V (e o mesmo para fechar).
+Por defeito cada metade abre **10 cm** (`ABERTURA_MM = 100`) = **57,1 voltas** do motor: **~1 min 45 s** a 12 V com resistência (`VEL:900`), ~2 min 45 s a 5 V (e o mesmo para fechar). Com os 2 motores (um por metade, ao mesmo tempo) a abertura total é de 20 cm no mesmo tempo.
 
-> O 28BYJ-48 com varão M6 é muito lento para 30 cm. Mais rápido: varão trapezoidal T8 (8 mm/volta, ~1 min 10 s a 12 V), correia GT2 com polia de 20 dentes (40 mm/volta, ~15 s), ou motor NEMA 17 com A4988 (o M6 a ~300 rpm abre 30 cm em ~1 min).
+> Mais rápido: varão trapezoidal T8 (`ROSCA:8`, 10 cm em ~25 s), correia GT2 com polia de 20 dentes (`ROSCA:40`, ~5 s), ou motor NEMA 17 com A4988 (o M10 a ~300 rpm abre 10 cm em ~12 s).
 
 | Comando | Efeito |
 |---|---|
-| `VOLTAS:300` | abertura em voltas do motor (300 × 1,0 = 300 mm) |
+| `VOLTAS:57.1` | abertura em voltas do motor (57,1 × 1,75 = 100 mm) |
 | `ABERTURA:70` | quanto cada metade se afasta (mm) |
-| `ROSCA:1` | passo do varão roscado (mm por volta; M6 = 1, M8 = 1.25, M10 = 1.75) |
+| `ROSCA:1.75` | passo do varão roscado (mm por volta; M10 = 1.75, M8 = 1.25, M6 = 1, T8 = 8) |
 | `CARRETO:12` | só se trocar o varão por um carreto: diâmetro em mm |
 | `VEL:900` | velocidade máxima (µs por passo; menor = mais rápido) |
 | `CAL` | mostra passos/mm, passos totais, tempo, posição e velocidade |
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
 
-Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Varão M6: 1 mm = 1 volta.
+Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Varão M10: 1 volta = 1,75 mm.
 
 **Motor (etiqueta): 28BYJ-48 5VDC**, com as placas ULN2003 e a fonte de 12 V que já temos.
 
@@ -84,12 +84,12 @@ Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,6
 - **Resistência = 0,7 × resistência de uma bobina, 5 W.** Medir com o multímetro entre o fio vermelho e o laranja: 50 Ω → **33 Ω 5 W**; 25 Ω → **18 Ω 5 W**.
 - O motor anda em **passo inteiro** (2 bobinas sempre ligadas). A resistência deixa passar só a corrente normal do motor; os 12 V fazem a corrente subir mais depressa em cada passo → **mais velocidade sem aquecer**.
 - **Sem a resistência, o motor de 5 V queima a 12 V.** A resistência aquece (normal): longe do cartão e do esferovite.
-- Velocidade por defeito `VEL:900` ≈ 33 rpm (a 5 V eram ~21 rpm). 30 cm com o varão M6 ≈ **9 min** (a 5 V: ~14 min).
+- Velocidade por defeito `VEL:900` ≈ 33 rpm (a 5 V eram ~21 rpm). 10 cm com o varão M10 ≈ **1 min 45 s** (a 5 V: ~2 min 45 s).
 - Encontrar o máximo: `VEL:850`, `VEL:800`… até começar a falhar; depois voltar ao último que funcionou + 50.
 
 **Outros modos** (mudar no início do programa):
 - `ALIMENTACAO = ALIM_5V`: placas a 5 V (conversor 12→5 V), meio passo, `VEL:700` ≈ 21 rpm.
-- `DRIVER = DRIVER_A4988`: drivers A4988 a 12 V (28BYJ-48 modificado para bipolar ≈ 42 rpm, ou NEMA 17 ≈ 300 rpm: 30 cm em ~1 min). Ligações no comentário do programa.
+- `DRIVER = DRIVER_A4988`: drivers A4988 a 12 V (28BYJ-48 modificado para bipolar ≈ 42 rpm, ou NEMA 17 ≈ 300 rpm: 10 cm em ~12 s). Ligações no comentário do programa.
 - As bobinas desligam-se com o motor parado (não aquece; a caixa redutora segura a posição).
 
 ### Torre
