@@ -44,9 +44,12 @@
      com a sua placa ULN2003:
        motor 1: IN1..IN4 -> D38, D39, D40, D41
        motor 2: IN1..IN4 -> D42, D43, D44, D45
-       + / - da placa ULN2003: fonte com a tensao do motor (ver a
-       etiqueta: 5V ou 12V) e - tambem ao GND do Mega. Nao
-       alimentar os motores pelo 5V do Mega (corrente a mais).
+       Motor da etiqueta: 28BYJ-48 5VDC (bobinas ~50 ohm, ~0,1 A
+       cada, 2 ligadas ao mesmo tempo em meio passo).
+       + / - da placa ULN2003: 5 V (NUNCA 12 V: o motor aquece e
+       queima). Com a fonte de 12 V usar um conversor 12->5 V
+       (ex.: LM2596 regulado para 5,0 V, 2 A). - tambem ao GND do
+       Mega. Nao alimentar os motores pelo 5V do Mega.
      Ligar o Mega com a maquete FECHADA (e a posicao de partida).
      A maquete abre pelo corredor: cada motor
      afasta uma metade (modulo A / modulo B) com carreto e
@@ -54,7 +57,7 @@
 
    CALIBRAR A ABERTURA EM MM
    ----------------------------------------------------------
-     VOLTAS_ABRIR = voltas do motor para abrir (5). Ou em mm:
+     VOLTAS_ABRIR = voltas do motor para abrir (40). Ou em mm:
      ABERTURA_MM = quanto cada metade se afasta; DIAMETRO_CARRETO_MM
      = diametro do carreto no eixo do motor. Pelo USB (fica na
      EEPROM): VOLTAS:5, ABERTURA:60, CARRETO:12, CAL (mostra),
@@ -146,18 +149,22 @@ const uint8_t  PIN_BT_FECHAR = 32;   // botao fechar: maquete + porta do DC, par
 const unsigned long BLOQUEIO_FECHAR_MS = 10000UL;  // depois do botao fechar, os PIR nao reabrem
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
-// motores de passo 28BYJ-48 + ULN2003 (meio passo)
+// motores de passo 28BYJ-48 5VDC + ULN2003 (meio passo: mais forca e mais suave)
+// especificacoes: 5 V, 4 fases, caixa redutora 1:63,68, 64 meio-passos por volta
+// do rotor -> 4075,77 meio-passos por volta do eixo. A 5 V aguenta ~1000 meio-passos/s
+// com carga (~15 rpm); arranque seguro abaixo de ~500 passos/s.
 const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // IN1..IN4 do motor 1
 const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // IN1..IN4 do motor 2
 // abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
-const float    VOLTAS_ABRIR = 5.0;            // voltas do motor para abrir
+const float    VOLTAS_ABRIR = 40.0;           // voltas do motor para abrir
 const float    DIAMETRO_CARRETO_MM = 12.0;    // carreto no eixo do motor
-const float    ABERTURA_MM = VOLTAS_ABRIR * PI * DIAMETRO_CARRETO_MM;  // = 5 voltas
-const float    PASSOS_POR_VOLTA = 4076.0;     // 28BYJ-48 em meio passo (caixa 1:63,7)
+const float    ABERTURA_MM = VOLTAS_ABRIR * PI * DIAMETRO_CARRETO_MM;  // = 40 voltas
+const float    PASSOS_POR_VOLTA = 4075.77;    // 28BYJ-48 em meio passo (64 x 63,68)
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim
-const unsigned long INTERVALO_INICIO_US = 2000UL;  // no arranque e no fim
-const unsigned long INTERVALO_MIN_US    = 800UL;   // velocidade maxima (menor = mais rapido; se falhar: 1000)
-const long          RAMPA_PASSOS        = 300;     // passos para acelerar / travar
+const unsigned long INTERVALO_INICIO_US = 2000UL;  // arranque e fim: 500 passos/s (nao perde passos)
+const unsigned long INTERVALO_MIN_US    = 1000UL;  // maximo do motor de 5 V com carga: 1000 passos/s
+                                                   // (800 = mais rapido mas pode falhar passos; 1200 = mais forca)
+const long          RAMPA_PASSOS        = 400;     // passos para acelerar / travar (suave)
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
@@ -299,7 +306,7 @@ long          posMotor = 0;     // 0 = fechado, passosAbrir = aberto
 float         aberturaMm = ABERTURA_MM, carretoMm = DIAMETRO_CARRETO_MM;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x6D;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x6E;   // mudou: valores antigos sao ignorados
 
 float passosPorMm() { return PASSOS_POR_VOLTA / (PI * carretoMm); }
 

@@ -57,7 +57,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura: voltas, mm e velocidade
 
-Por defeito o motor dá **5 voltas** para abrir (`VOLTAS_ABRIR = 5`): ~17 s com a rampa de velocidade.
+Por defeito o motor dá **40 voltas** para abrir (`VOLTAS_ABRIR = 40`): ~2 min 45 s com a velocidade máxima do motor de 5 V (e o mesmo para fechar).
 
 | Comando | Efeito |
 |---|---|
@@ -68,11 +68,13 @@ Por defeito o motor dá **5 voltas** para abrir (`VOLTAS_ABRIR = 5`): ~17 s com 
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
 
-Os valores ficam na EEPROM. 1 volta = 4076 meios passos (28BYJ-48). Passos = mm × 4076 ÷ (3,14 × diâmetro do carreto).
+Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Passos = mm × 4075,77 ÷ (3,14 × diâmetro do carreto).
 
-**Velocidade:** o motor arranca devagar (`INTERVALO_INICIO_US = 2000`), acelera até `INTERVALO_MIN_US = 800` e trava no fim (`RAMPA_PASSOS = 300`).
-Menor `INTERVALO_MIN_US` = mais rápido. Se o motor vibrar sem rodar, aumentar (1200, 1500). O 28BYJ-48 tem caixa redutora 1:64:
-5 voltas demoram pelo menos ~15–20 s (a 5 V); a versão de 12 V aguenta um pouco mais de velocidade.
+**Motor (etiqueta): 28BYJ-48 5VDC.** Bobinas de ~50 Ω, ~0,1 A cada; em meio passo ficam 2 ligadas (~0,2 A por motor).
+- Alimentar as placas ULN2003 com **5 V** (nunca 12 V: aquece e queima). Com a fonte de 12 V, usar um conversor 12→5 V (ex.: LM2596 regulado para 5,0 V, 2 A); − ao GND do Mega.
+- **Velocidade** ajustada ao motor: arranca a 500 passos/s (`INTERVALO_INICIO_US = 2000`), acelera até 1000 passos/s (`INTERVALO_MIN_US = 1000`, ~15 rpm, o máximo seguro a 5 V com carga) e trava no fim (`RAMPA_PASSOS = 400`).
+- Se perder passos ou vibrar: 1200. Mais rápido (pode falhar com carga): 800.
+- As bobinas desligam-se com o motor parado (não aquece; a caixa redutora segura a posição).
 
 ### Torre
 
