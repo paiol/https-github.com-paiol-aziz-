@@ -89,8 +89,10 @@
      ligar ao Mega; se tiverem 12 V, usar divisor 10k/4,7k).
      Rele da fechadura: IN -> D30, VCC -> 5V, GND -> GND
      Sensor de presenca PIR: OUT -> D34, VCC -> 5V, GND -> GND
-     Cartao autorizado -> abre a porta TEMPO_PORTA_MS (5 s).
-     Sensor de presenca (do lado de dentro) -> abre para sair.
+     Cartao autorizado e sensor de presenca: SO abrem a maquete
+     (a fechadura fica trancada). Para abrirem tambem a porta:
+     CARTAO_ABRE_PORTA / PRESENCA_ABRE = true (abre 5 s).
+     A porta abre pelo botao de saida (D46) e pelo comando ABRIR1.
      Fechadura 12 V com fonte propria nos contactos COM/NO do rele.
      Contacto da porta (micro-interruptor): COM -> D36, NO -> GND.
        Porta fechada carrega no interruptor. Avisa se a porta for
@@ -188,7 +190,9 @@ const bool    TRANCAR_AO_FECHAR = true;     // tranca logo que a porta fecha
 const uint8_t RELE_LIGADO   = LOW;   // a maioria dos modulos de rele liga com LOW
 const unsigned long TEMPO_PORTA_MS    = 5000UL;  // quanto tempo a fechadura fica aberta
 const bool          USAR_PRESENCA     = true;    // false se nao houver sensor PIR
-const bool          PRESENCA_ABRE     = true;    // PIR do lado de dentro abre para sair
+const bool          PRESENCA_ABRE     = false;   // true: o PIR tambem abre a fechadura da porta
+const bool          CARTAO_ABRE_PORTA = false;   // true: o cartao tambem abre a fechadura da porta
+                                                 // (false: cartao e PIR so abrem a maquete)
 const unsigned long AQUECER_PIR_MS    = 30000UL; // o PIR da sinais falsos ao ligar
 const unsigned long TEMPO_APRENDER_MS = 20000UL;
 
@@ -710,10 +714,10 @@ void cartaoLido(uint32_t c) {
   }
   int8_t i = procurarCartao(c);
   if (i >= 0) {
-    abrirPorta();
+    if (CARTAO_ABRE_PORTA) abrirPorta();
     Serial.print(F("ENTRADA:DC:")); Serial.println(t);
     snprintf(l2, sizeof(l2), "Cartao n.%d", i + 1);
-    evento("DC: ENTRADA OK  ", l2);
+    evento(CARTAO_ABRE_PORTA ? "DC: ENTRADA OK  " : "  BEM-VINDO!    ", l2);
     sinalLeitor(true);
     torreFesta();
     if (ABRIR_COM_CARTAO) abrirMaqueteAuto("cartao");
@@ -749,7 +753,7 @@ void presenca() {
   if (PRESENCA_ABRE) {
     abrirPorta();
     evento("DC: SAIDA       ", "Ate logo!       ");
-  } else {
+  } else if (!PRESENCA_ABRE_MAQUETE) {
     evento("DC: presenca    ", "Passe o cartao  ");
   }
 }

@@ -91,8 +91,9 @@ Menor `INTERVALO_MIN_US` = mais rápido. Se o motor vibrar sem rodar, aumentar (
 
 ### Porta do DC
 
-- Cartão autorizado → o relé abre a fechadura durante 5 s (`TEMPO_PORTA_MS`).
-- Sensor de presença (do lado de dentro) → abre para sair (`PRESENCA_ABRE`).
+- O cartão autorizado e o sensor de presença **só abrem a maquete**: a fechadura fica trancada (`CARTAO_ABRE_PORTA = false`, `PRESENCA_ABRE = false`).
+  Para abrirem também a porta (durante 5 s, `TEMPO_PORTA_MS`), pôr estas opções a `true`.
+- A porta abre pelo botão de saída (D46) e pelo comando `ABRIR1`.
   Se ainda não houver PIR ligado, pôr `USAR_PRESENCA = false` (um pino solto abre a porta sozinho).
 - A fechadura de 12 V tem fonte própria e liga aos contactos COM/NO do relé.
 - **Contacto da porta** (micro-interruptor): montado de forma a ficar carregado com a porta fechada.
