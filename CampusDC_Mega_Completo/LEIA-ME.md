@@ -60,7 +60,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 **Mecânica: varão roscado M10, passo 1,75 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,75 mm por volta** (`MM_POR_VOLTA = 1.75`).
 Eixo do motor (5 mm) ao varão (10 mm): acoplador flexível 5×10 mm.
 
-Por defeito a abertura é de **30 cm** (`ABERTURA_MM = 300`) = **171,4 voltas** do motor: **~8 min** com `VEL:700` (e o mesmo para fechar). Velocidade da porca: ~0,6 mm/s.
+Por defeito a abertura é de **30 cm** (`ABERTURA_MM = 300`) = **171,4 voltas** do motor: **~5 min 15 s** a 12 V com resistência (`VEL:900`), ~8 min a 5 V (e o mesmo para fechar).
 
 > O 28BYJ-48 com varão M10 é lento para 30 cm. Para abrir em menos de 1 min: varão trapezoidal T8 (8 mm/volta, ~1 min 45 s com este motor), correia GT2 com polia de 20 dentes (40 mm/volta, ~22 s), ou motor NEMA 17 com driver A4988 a 12 V (o M10 a ~300 rpm abre 30 cm em ~35 s).
 
@@ -70,20 +70,26 @@ Por defeito a abertura é de **30 cm** (`ABERTURA_MM = 300`) = **171,4 voltas** 
 | `ABERTURA:70` | quanto cada metade se afasta (mm) |
 | `ROSCA:1.75` | passo do varão roscado (mm por volta) |
 | `CARRETO:12` | só se trocar o varão por um carreto: diâmetro em mm |
-| `VEL:700` | velocidade máxima (µs por passo; menor = mais rápido) |
+| `VEL:900` | velocidade máxima (µs por passo; menor = mais rápido) |
 | `CAL` | mostra passos/mm, passos totais, tempo, posição e velocidade |
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
 
 Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Passos = mm × 4075,77 ÷ 1,75 (varão M10) ≈ 2329 passos por mm.
 
-**Motor (etiqueta): 28BYJ-48 5VDC.** Bobinas de ~50 Ω, ~0,1 A cada; em meio passo ficam 2 ligadas (~0,2 A por motor).
-- Alimentar as placas ULN2003 com **5 V** (nunca 12 V: aquece e queima). Com a fonte de 12 V, usar um conversor 12→5 V (ex.: LM2596 regulado para 5,0 V, 2 A); − ao GND do Mega.
-- Os passos são dados por uma **interrupção do temporizador 5**: o LCD, o leitor e o USB nunca atrasam o motor, por isso pode andar no máximo sem perder passos.
-- **Velocidade**: arranca a 500 passos/s (`INTERVALO_INICIO_US = 2000`), acelera em linha reta durante 800 passos (`RAMPA_PASSOS`) até `VEL` e trava no fim.
-- Por defeito `VEL:700` = 1430 passos/s ≈ 21 rpm (perto do máximo de um 28BYJ-48 a 5 V).
-- **Encontrar o máximo da tua maquete** (fica na EEPROM, sem compilar): escrever `VEL:650`, `ABRIR`, `FECHAR`; se andar bem, `VEL:600`… Quando vibrar ou parar sem rodar, voltar ao último que funcionou e somar 50 de margem.
-- Valores: 400 (limite) .. 3000 (devagar). `CAL` mostra a velocidade em passos/s e rpm.
+**Motor (etiqueta): 28BYJ-48 5VDC**, com as placas ULN2003 e a fonte de 12 V que já temos.
+
+**Ligação a 12 V (modo por defeito, `ALIMENTACAO = ALIM_12V_RESISTENCIA`):**
+- **+12 V da fonte → resistência de potência → + da placa ULN2003** (uma resistência por placa); − da placa → − da fonte e GND do Mega.
+- **Resistência = 0,7 × resistência de uma bobina, 5 W.** Medir com o multímetro entre o fio vermelho e o laranja: 50 Ω → **33 Ω 5 W**; 25 Ω → **18 Ω 5 W**.
+- O motor anda em **passo inteiro** (2 bobinas sempre ligadas). A resistência deixa passar só a corrente normal do motor; os 12 V fazem a corrente subir mais depressa em cada passo → **mais velocidade sem aquecer**.
+- **Sem a resistência, o motor de 5 V queima a 12 V.** A resistência aquece (normal): longe do cartão e do esferovite.
+- Velocidade por defeito `VEL:900` ≈ 33 rpm (a 5 V eram ~21 rpm). 30 cm com o varão M10 ≈ **5 min 15 s** (a 5 V: ~8 min).
+- Encontrar o máximo: `VEL:850`, `VEL:800`… até começar a falhar; depois voltar ao último que funcionou + 50.
+
+**Outros modos** (mudar no início do programa):
+- `ALIMENTACAO = ALIM_5V`: placas a 5 V (conversor 12→5 V), meio passo, `VEL:700` ≈ 21 rpm.
+- `DRIVER = DRIVER_A4988`: drivers A4988 a 12 V (28BYJ-48 modificado para bipolar ≈ 42 rpm, ou NEMA 17 ≈ 300 rpm: 30 cm em ~36 s). Ligações no comentário do programa.
 - As bobinas desligam-se com o motor parado (não aquece; a caixa redutora segura a posição).
 
 ### Torre

@@ -1,0 +1,3 @@
+could not read simt11.elf
+simt11.elf: No such file or directory
+simavr: Unable to load firmware from file simt11.elf

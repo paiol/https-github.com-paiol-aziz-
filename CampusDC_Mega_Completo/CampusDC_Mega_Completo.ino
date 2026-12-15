@@ -40,16 +40,47 @@
      LED do Mega (D13) = maquete aberta.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
-     2 motores de passo 28BYJ-48 (um por metade da maquete), cada um
-     com a sua placa ULN2003:
+     MOTORES A 12 V COM AS PLACAS ULN2003 (DRIVER = DRIVER_ULN2003,
+     ALIMENTACAO = ALIM_12V_RESISTENCIA) - o material que ja temos:
        motor 1: IN1..IN4 -> D38, D39, D40, D41
        motor 2: IN1..IN4 -> D42, D43, D44, D45
-       Motor da etiqueta: 28BYJ-48 5VDC (bobinas ~50 ohm, ~0,1 A
-       cada, 2 ligadas ao mesmo tempo em meio passo).
-       + / - da placa ULN2003: 5 V (NUNCA 12 V: o motor aquece e
-       queima). Com a fonte de 12 V usar um conversor 12->5 V
-       (ex.: LM2596 regulado para 5,0 V, 2 A). - tambem ao GND do
-       Mega. Nao alimentar os motores pelo 5V do Mega.
+       +12 V da fonte -> RESISTENCIA DE POTENCIA -> + da ULN2003
+       (uma resistencia por placa), - da ULN2003 -> - da fonte e
+       GND do Mega.
+       Resistencia: R = 0,7 x resistencia de uma bobina (medir com
+       o multimetro entre o fio vermelho e o laranja), 5 W.
+         bobina 50 ohm -> 33 ohm 5 W; bobina 25 ohm -> 18 ohm 5 W.
+       O motor anda em passo inteiro (2 bobinas sempre ligadas): a
+       resistencia deixa passar so a corrente normal do motor e os
+       12 V fazem a corrente subir mais depressa -> mais velocidade.
+       SEM a resistencia o motor de 5 V queima a 12 V.
+       A resistencia aquece (normal): longe do cartao/esferovite.
+     MOTORES A 12 V COM DRIVER A4988 (DRIVER = DRIVER_A4988):
+       O A4988 limita a corrente, por isso o motor pode ter 12 V
+       sem aquecer, e com 12 V roda muito mais depressa.
+       Cada motor tem o seu A4988:
+         motor 1: STEP -> D38, DIR -> D39, EN -> D40
+         motor 2: STEP -> D42, DIR -> D43, EN -> D44
+         VMOT -> +12 V da fonte (condensador 100 uF entre VMOT e GND)
+         GND (ao lado do VMOT) -> - da fonte 12 V
+         VDD -> 5V do Mega, GND -> GND do Mega
+         RESET ligado ao SLEEP (ponte entre os dois pinos)
+         1A, 1B, 2A, 2B -> as 2 bobinas do motor
+       28BYJ-48 (MOTOR = MOTOR_28BYJ): tem de ser modificado para
+         bipolar: abrir a tampa azul e cortar a pista do meio (a do
+         fio vermelho). Vermelho fica sem ligacao.
+         Bobina A = laranja + rosa -> 1A / 1B
+         Bobina B = amarelo + azul -> 2A / 2B
+         Meio passo: MS1 -> 5V, MS2 e MS3 sem ligacao.
+         Corrente: ~70 mA. Vref = 0,07 x 8 x Rs (resistencia R100
+         no A4988 -> Vref ~ 0,056 V; R050 -> 0,028 V). Medir com o
+         multimetro entre o parafuso e o GND e rodar com cuidado.
+       NEMA 17 (MOTOR = MOTOR_NEMA17): 1/4 de passo: MS2 -> 5V,
+         MS1 e MS3 sem ligacao. Vref para a corrente da etiqueta
+         (ex.: 1,0 A com R100 -> 0,8 V; usar ~70% do valor maximo).
+       Nunca ligar/desligar o motor com o A4988 alimentado.
+     ULN2003 a 5 V (ALIMENTACAO = ALIM_5V): + / - da placa a 5 V
+       (conversor 12->5 V), meio passo, sem resistencia.
      Ligar o Mega com a maquete FECHADA (e a posicao de partida).
      A maquete abre pelo corredor: cada motor
      afasta uma metade (modulo A / modulo B) com um varao roscado
@@ -126,8 +157,8 @@
      ABERTURA:70 / ROSCA:1.75    -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:700                     -> velocidade maxima (us por passo;
-                                    menor = mais rapido, 400..3000)
+     VEL:900                     -> velocidade maxima (us por passo;
+                                    menor = mais rapido, 100..3000)
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
    corrente).
@@ -155,24 +186,39 @@ const uint8_t  PIN_BT_FECHAR = 32;   // botao fechar: maquete + porta do DC, par
 const unsigned long BLOQUEIO_FECHAR_MS = 10000UL;  // depois do botao fechar, os PIR nao reabrem
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
-// motores de passo 28BYJ-48 5VDC + ULN2003 (meio passo: mais forca e mais suave)
-// especificacoes: 5 V, 4 fases, caixa redutora 1:63,68, 64 meio-passos por volta
-// do rotor -> 4075,77 meio-passos por volta do eixo. A 5 V aguenta ~1000 meio-passos/s
-// com carga (~15 rpm); arranque seguro abaixo de ~500 passos/s.
-const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // IN1..IN4 do motor 1
-const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // IN1..IN4 do motor 2
+// ---- motores: escolher o driver e o motor ----
+const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1;
+const uint8_t  DRIVER = DRIVER_ULN2003;       // placas ULN2003 (as que temos) / A4988
+const uint8_t  ALIM_5V = 0, ALIM_12V_RESISTENCIA = 1;
+const uint8_t  ALIMENTACAO = ALIM_12V_RESISTENCIA;  // ULN2003: 12 V com resistencia (mais rapido) / 5 V
+const uint8_t  MOTOR_28BYJ = 0, MOTOR_NEMA17 = 1;
+const uint8_t  MOTOR  = MOTOR_28BYJ;          // 28BYJ-48 (bipolar no A4988) ou NEMA 17
+const bool     ULN_12V = (DRIVER == DRIVER_ULN2003 && ALIMENTACAO == ALIM_12V_RESISTENCIA);
+// pinos: A4988 -> {STEP, DIR, EN, -}; ULN2003 -> {IN1, IN2, IN3, IN4}
+const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // motor 1
+const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // motor 2
+// 28BYJ-48: caixa 1:63,68 -> 2037,9 passos inteiros por volta do eixo; em meio passo 4075,77.
+// NEMA 17: 200 passos por volta; em 1/4 de passo 800.
 // abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
 const float    ABERTURA_MM = 300.0;           // abertura de cada metade: 30 cm
 const float    MM_POR_VOLTA = 1.75;           // varao roscado M10: passo 1,75 mm por volta
 const float    VOLTAS_ABRIR = ABERTURA_MM / MM_POR_VOLTA;  // 300 / 1,75 = 171,4 voltas
-const float    PASSOS_POR_VOLTA = 4075.77;    // 28BYJ-48 em meio passo (64 x 63,68)
+const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_A4988 && MOTOR == MOTOR_NEMA17) ? 800.0
+                                : ULN_12V ? 2037.886      // passo inteiro (2 bobinas)
+                                : 4075.77;                // meio passo
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim.
 // Os passos sao dados pelo temporizador 5 (interrupcao): o LCD, o leitor e o
 // USB nunca atrasam o motor, por isso pode ir ao maximo sem perder passos.
-const unsigned long INTERVALO_INICIO_US = 2000UL;  // arranque e fim: 500 passos/s (nao perde passos)
-const unsigned long INTERVALO_MIN_US    = 700UL;   // velocidade maxima (~1430 passos/s, ~21 rpm)
-                                                   // muda-se pelo USB: VEL:650 (mais rapido) / VEL:900 (mais forca)
-const long          RAMPA_PASSOS        = 800;     // passos para acelerar / travar (rampa longa = chega mais alto)
+const unsigned long INTERVALO_INICIO_US = ULN_12V ? 2500UL : 2000UL;  // arranque e fim (nao perde passos)
+// velocidade maxima por defeito (muda-se pelo USB: VEL:800 mais rapido / VEL:1100 mais forca):
+//   ULN2003 5 V + 28BYJ  : 700 us (meio passo)    = ~21 rpm
+//   ULN2003 12 V + resist: 900 us (passo inteiro) = ~33 rpm
+//   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
+//   A4988 12 V + NEMA 17 : 250 us = 300 rpm (30 cm com varao M10 em ~35 s)
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 900UL : (DRIVER == DRIVER_ULN2003) ? 700UL
+                                        : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
+const long          RAMPA_PASSOS        = ULN_12V ? 600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
+const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 3000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
@@ -310,13 +356,14 @@ void evento(const char* l1, const char* l2) {
 
 // ---------------- motores da maquete ----------------
 const uint8_t MEIO_PASSO[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
+const uint8_t PASSO_INTEIRO[4] = {0b0011, 0b0110, 0b1100, 0b1001};   // 2 bobinas sempre ligadas
 volatile long posMotor = 0;     // 0 = fechado, passosAbrir = aberto (mudado na interrupcao)
 volatile long alvoMotor = 0;
 volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x71;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x73;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -335,7 +382,7 @@ void lerCal() {
     uint16_t v; EEPROM.get(EE_CAL + 9, v);
     if (!(aberturaMm > 0 && aberturaMm < 5000)) aberturaMm = ABERTURA_MM;
     if (!(mmPorVolta >= 0.2 && mmPorVolta < 700)) mmPorVolta = MM_POR_VOLTA;
-    if (v >= 400 && v <= 3000) intervaloMin = v;
+    if (v >= VEL_MIN_US && v <= VEL_MAX_US) intervaloMin = v;
   }
   calcularPassos();
 }
@@ -379,13 +426,36 @@ void escreverMotor(const uint8_t* pinos, uint8_t bits) {
   for (uint8_t k = 0; k < 4; k++) digitalWrite(pinos[k], (bits >> k) & 1);
 }
 
+// liga / desliga a corrente dos motores (parado: desligado, nao aquece;
+// o varao roscado nao deixa a maquete andar sozinha)
 void bobinas(bool ligar) {
-  if (!ligar) { escreverMotor(PIN_M1, 0); escreverMotor(PIN_M2, 0); }  // nao aquece parado
-  else {
+  if (DRIVER == DRIVER_A4988) {
+    digitalWrite(PIN_M1[2], ligar ? LOW : HIGH);   // EN: LOW = ligado
+    digitalWrite(PIN_M2[2], ligar ? LOW : HIGH);
+  } else if (!ligar) {
+    escreverMotor(PIN_M1, 0); escreverMotor(PIN_M2, 0);
+  } else if (ULN_12V) {
+    escreverMotor(PIN_M1, PASSO_INTEIRO[(INVERTER_M1 ? -posMotor : posMotor) & 3]);
+    escreverMotor(PIN_M2, PASSO_INTEIRO[(INVERTER_M2 ? -posMotor : posMotor) & 3]);
+  } else {
     escreverMotor(PIN_M1, MEIO_PASSO[(INVERTER_M1 ? -posMotor : posMotor) & 7]);
     escreverMotor(PIN_M2, MEIO_PASSO[(INVERTER_M2 ? -posMotor : posMotor) & 7]);
   }
   bobinasLigadas = ligar;
+}
+
+// um passo na direcao dir (+1 abre, -1 fecha); posMotor ja foi atualizado
+void darPasso(int8_t dir) {
+  if (DRIVER == DRIVER_A4988) {
+    if (!bobinasLigadas) bobinas(true);
+    digitalWrite(PIN_M1[1], (dir > 0) != INVERTER_M1);   // DIR
+    digitalWrite(PIN_M2[1], (dir > 0) != INVERTER_M2);
+    digitalWrite(PIN_M1[0], HIGH); digitalWrite(PIN_M2[0], HIGH);   // impulso STEP
+    delayMicroseconds(2);
+    digitalWrite(PIN_M1[0], LOW);  digitalWrite(PIN_M2[0], LOW);
+  } else {
+    bobinas(true);
+  }
 }
 
 // temporizador 5 (pinos 44/45/46 so usados como digitais): conta a 2 MHz
@@ -409,15 +479,21 @@ ISR(TIMER5_COMPA_vect) {
     return;
   }
   if (alvoMotor != alvoAnt) { alvoAnt = alvoMotor; posInicio = posMotor; }
-  posMotor += (alvoMotor > posMotor) ? 1 : -1;
-  bobinas(true);
+  int8_t dir = (alvoMotor > posMotor) ? 1 : -1;
+  posMotor += dir;
+  darPasso(dir);
   // rampa: velocidade sobe em linha reta no inicio e desce no fim
   long feitos = labs(posMotor - posInicio), faltam = labs(alvoMotor - posMotor);
   unsigned long n = min(feitos, faltam);
-  unsigned long v0 = 1000000UL / INTERVALO_INICIO_US, v1 = 1000000UL / intervaloMin;
-  unsigned long v = v1;                   // VEL lento (> 2000 us): sem rampa
-  if (v1 > v0 && n < (unsigned long)RAMPA_PASSOS) v = v0 + (v1 - v0) * n / RAMPA_PASSOS;
-  OCR5A = (uint16_t)(2000000UL / v) - 1;  // proximo passo daqui a 1/v segundos
+  const unsigned long v0 = 1000000UL / INTERVALO_INICIO_US;
+  uint16_t im = intervaloMin;
+  if (im < INTERVALO_INICIO_US && n < (unsigned long)RAMPA_PASSOS) {
+    unsigned long v1 = 1000000UL / im;
+    unsigned long v = v0 + (v1 - v0) * n / RAMPA_PASSOS;
+    OCR5A = (uint16_t)(2000000UL / v) - 1;  // proximo passo daqui a 1/v segundos
+  } else {
+    OCR5A = im * 2 - 1;                     // velocidade maxima (sem contas)
+  }
 }
 
 // ---------------- abrir maquete ----------------
@@ -869,7 +945,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:40, ABERTURA:70, ROSCA:1.75, CARRETO:12, VEL:700, CAL, MOVER:5, ZERO, AJUDA"));
+  Serial.println(F("  VOLTAS:40, ABERTURA:300, ROSCA:1.75, CARRETO:12, VEL:900, CAL, MOVER:5, ZERO, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -933,7 +1009,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < 400 || v > 3000) { Serial.println(F("ERRO: ex. VEL:700 (400 = mais rapido .. 3000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:900 (100 = mais rapido .. 3000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
@@ -1024,6 +1100,10 @@ void setup() {
   bobinas(false);
   iniciarTemporizador();
   Serial.println(F("Campus DC Natal (Mega completo)"));
+  Serial.print(F("Motor: ")); Serial.print(MOTOR == MOTOR_28BYJ ? F("28BYJ-48") : F("NEMA 17"));
+  Serial.println(DRIVER == DRIVER_A4988 ? F(" com A4988 a 12 V")
+                 : ULN_12V ? F(" com ULN2003 a 12 V + resistencia (passo inteiro)")
+                 : F(" com ULN2003 a 5 V (meio passo)"));
   lerCal();
   mostrarCal();
   iniciarTorre();
