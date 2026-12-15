@@ -198,15 +198,12 @@ const unsigned long DURACAO_EVENTO_MS = 5000UL;
 // Mensagens em ciclo (16 caracteres por linha)
 const char* const MSG[][2] = {
   {"  FELIZ NATAL!  ", " Equipa DEI CVT "},
-  {"CAMPUS DC NATAL ", "Dono obra: DEI  "},
-  {"Prazo de entrega", "   17/12/2026   "},
+  {"  CAMPUS DC 2   ", "                "},
   {"Sala de Cabos   ", "Data Hall: racks"},
   {"UPS e Baterias  ", "Gerador + Solar "},
   {"100% reciclado: ", "isopor,toner,UTP"},
   {"Uptime de Natal:", "    99,999%     "},
-  {"Ping Pai Natal: ", "      0 ms      "},
-  {"Alarmes ativos: ", "       0        "},
-  {"  FELIZ 2027!   ", "Zero incidentes "},
+  {"  FELIZ 2027!   ", "                "},
 };
 const uint8_t NUM_MSG = sizeof(MSG) / sizeof(MSG[0]);
 
