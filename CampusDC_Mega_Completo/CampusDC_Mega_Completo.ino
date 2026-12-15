@@ -919,6 +919,7 @@ void iniciarAcesso() {
   lerCartoes();
   cartoesFixos();
   Serial.print(F("Leitor Wiegand em D20/D21. Cartoes autorizados: ")); Serial.println(numCartoes);
+  Serial.println(USAR_CONTACTO ? F("Contacto da porta (D36): ligado") : F("Contacto da porta (D36): desligado"));
 }
 
 // chamado no loop
@@ -1054,7 +1055,8 @@ bool comandoAcesso(const char* m) {
     Serial.println();
     Serial.print(F("PIR D34=")); Serial.print(digitalRead(PIN_PRESENCA));
     Serial.print(F("  PIR D35=")); Serial.print(digitalRead(PIN_PIR_MAQUETE));
-    Serial.print(F("  contacto D36=")); Serial.println(digitalRead(PIN_CONTACTO));
+    if (USAR_CONTACTO) { Serial.print(F("  contacto D36=")); Serial.println(digitalRead(PIN_CONTACTO)); }
+    else Serial.println(F("  contacto da porta: desligado"));
     Serial.print(F("Estado da maquete: ")); Serial.print(estado);
     Serial.print(F(" (0 fechada, 1 a abrir, 2 aberta, 3 a fechar, 4 erro, 5 parada), posicao "));
     Serial.print(posAtual() / passosPorMm(), 1); Serial.println(F(" mm"));
