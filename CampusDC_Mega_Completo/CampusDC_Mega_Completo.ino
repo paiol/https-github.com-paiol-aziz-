@@ -212,6 +212,8 @@ const unsigned long DURACAO_EVENTO_MS = 5000UL;
 const char* const MSG[][2] = {
   {"  FELIZ NATAL!  ", " Equipa DEI CVT "},
   {"  CAMPUS DC 2   ", "                "},
+  {"Zona AZUL:      ", "Racks / Servers "},
+  {"Zona ROSA:      ", "Energia UPS+Bat "},
   {"Sala de Cabos   ", "Data Hall: racks"},
   {"UPS e Baterias  ", "Gerador + Solar "},
   {"100% reciclado: ", "isopor,toner,UTP"},
