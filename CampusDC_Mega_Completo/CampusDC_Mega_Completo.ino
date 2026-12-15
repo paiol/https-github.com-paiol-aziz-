@@ -90,10 +90,10 @@
 
    CALIBRAR A ABERTURA EM MM
    ----------------------------------------------------------
-     ABERTURA_MM = 100 (10 cm) -> VOLTAS_ABRIR = 57,1 voltas.
+     ABERTURA_MM = 120 (12 cm) -> VOLTAS_ABRIR = 68,6 voltas.
      ABERTURA_MM = quanto cada metade se afasta; MM_POR_VOLTA =
      avanco por volta do motor (varao M10: passo 1,75 mm). Pelo USB
-     (fica na EEPROM): ABERTURA:100, VOLTAS:57.1, ROSCA:1.75 (passo do
+     (fica na EEPROM): ABERTURA:120, VOLTAS:68.6, ROSCA:1.75 (passo do
      varao) ou CARRETO:12 (se usar carreto), CAL (mostra),
      MOVER:5 / MOVER:-5 (anda 5 mm, para acertar), ZERO (posicao
      atual = fechada).
@@ -153,11 +153,11 @@
      APAGAR_CARTOES              -> apaga todos os cartoes
      ABRIR1                      -> abre a porta do DC
      PORTA                       -> estado da porta e da fechadura
-     VOLTAS:57.1                 -> abertura em voltas do motor
-     ABERTURA:100 / ROSCA:1.75   -> abertura em mm / passo do varao
+     VOLTAS:68.6                 -> abertura em voltas do motor
+     ABERTURA:120 / ROSCA:1.75   -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:900                     -> velocidade maxima (us por passo;
+     VEL:1500                    -> velocidade maxima (us por passo;
                                     menor = mais rapido, 100..3000)
      AJUDA                       -> mostra os comandos
    Guarda ate 3 mensagens e 20 cartoes na EEPROM (ficam mesmo sem
@@ -197,27 +197,28 @@ const bool     ULN_12V = (DRIVER == DRIVER_ULN2003 && ALIMENTACAO == ALIM_12V_RE
 // pinos: A4988 -> {STEP, DIR, EN, -}; ULN2003 -> {IN1, IN2, IN3, IN4}
 const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // motor 1
 const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // motor 2
+const bool     USAR_MOTOR2 = false;           // so 1 motor ligado (D38..D41); true quando houver 2
 // 28BYJ-48: caixa 1:63,68 -> 2037,9 passos inteiros por volta do eixo; em meio passo 4075,77.
 // NEMA 17: 200 passos por volta; em 1/4 de passo 800.
 // abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
-const float    ABERTURA_MM = 100.0;           // abertura de cada metade: 10 cm
+const float    ABERTURA_MM = 120.0;           // abertura de cada metade: 12 cm
 const float    MM_POR_VOLTA = 1.75;           // varao roscado M10: passo 1,75 mm por volta
-const float    VOLTAS_ABRIR = ABERTURA_MM / MM_POR_VOLTA;  // 100 / 1,75 = 57,1 voltas
+const float    VOLTAS_ABRIR = ABERTURA_MM / MM_POR_VOLTA;  // 120 / 1,75 = 68,6 voltas
 const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_A4988 && MOTOR == MOTOR_NEMA17) ? 800.0
                                 : ULN_12V ? 2037.886      // passo inteiro (2 bobinas)
                                 : 4075.77;                // meio passo
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim.
 // Os passos sao dados pelo temporizador 5 (interrupcao): o LCD, o leitor e o
 // USB nunca atrasam o motor, por isso pode ir ao maximo sem perder passos.
-const unsigned long INTERVALO_INICIO_US = ULN_12V ? 2500UL : 2000UL;  // arranque e fim (nao perde passos)
+const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : 2000UL;  // arranque e fim (nao perde passos)
 // velocidade maxima por defeito (muda-se pelo USB: VEL:800 mais rapido / VEL:1100 mais forca):
 //   ULN2003 5 V + 28BYJ  : 700 us (meio passo)    = ~21 rpm
-//   ULN2003 12 V + resist: 900 us (passo inteiro) = ~33 rpm
+//   ULN2003 12 V + resist: 1500 us (passo inteiro) = ~20 rpm (pulsos mais lentos: tem forca para arrancar)
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
-//   A4988 12 V + NEMA 17 : 250 us = 300 rpm (10 cm com varao M10 em ~12 s)
-const unsigned long INTERVALO_MIN_US    = ULN_12V ? 900UL : (DRIVER == DRIVER_ULN2003) ? 700UL
+//   A4988 12 V + NEMA 17 : 250 us = 300 rpm (12 cm com varao M10 em ~14 s)
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
-const long          RAMPA_PASSOS        = ULN_12V ? 600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
+const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 3000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
@@ -363,7 +364,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x75;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x76;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -423,6 +424,7 @@ void mostrarCal() {
 bool          bobinasLigadas = false;
 
 void escreverMotor(const uint8_t* pinos, uint8_t bits) {
+  if (pinos == PIN_M2 && !USAR_MOTOR2) return;   // motor 2 nao ligado
   for (uint8_t k = 0; k < 4; k++) digitalWrite(pinos[k], (bits >> k) & 1);
 }
 
@@ -945,7 +947,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:57.1, ABERTURA:100, ROSCA:1.75, CARRETO:12, VEL:900, CAL, MOVER:5, ZERO, AJUDA"));
+  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:1500, CAL, MOVER:5, ZERO, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -991,7 +993,7 @@ bool comandoAcesso(const char* m) {
     char tipo = m[0];                          // A = abertura, R = rosca, C = carreto
     float v = atof(strchr(m, ':') + 1);
     float maximo = (tipo == 'A') ? 999 : (tipo == 'R') ? 50 : 199;
-    if (v < 0.2 || v > maximo) { Serial.println(F("ERRO: valor em mm, ex. ABERTURA:100, ROSCA:1.75 ou CARRETO:12")); return true; }
+    if (v < 0.2 || v > maximo) { Serial.println(F("ERRO: valor em mm, ex. ABERTURA:120, ROSCA:1.75 ou CARRETO:12")); return true; }
     if (estado != FECHADO) { Serial.println(F("ERRO: feche a maquete primeiro (FECHAR)")); return true; }
     float voltas = aberturaMm / mmPorVolta;    // ao mudar a rosca mantem as voltas
     if (tipo == 'A') aberturaMm = v;
@@ -1009,7 +1011,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:900 (100 = mais rapido .. 3000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:1500 (100 = mais rapido .. 3000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
@@ -1100,6 +1102,7 @@ void setup() {
   bobinas(false);
   iniciarTemporizador();
   Serial.println(F("Campus DC Natal (Mega completo)"));
+  Serial.println(USAR_MOTOR2 ? F("2 motores: D38..D41 e D42..D45") : F("1 motor: IN1..IN4 -> D38, D39, D40, D41"));
   Serial.print(F("Motor: ")); Serial.print(MOTOR == MOTOR_28BYJ ? F("28BYJ-48") : F("NEMA 17"));
   Serial.println(DRIVER == DRIVER_A4988 ? F(" com A4988 a 12 V")
                  : ULN_12V ? F(" com ULN2003 a 12 V + resistencia (passo inteiro)")

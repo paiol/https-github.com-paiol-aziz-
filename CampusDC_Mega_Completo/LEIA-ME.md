@@ -38,7 +38,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **21** | branco (D1) do leitor |
 | **26 / 28** | azul (LED) / amarelo (BEEP) do leitor — opcional, `USAR_SINAIS_LEITOR` |
 | **38, 39, 40, 41** | IN1..IN4 da placa ULN2003 do motor 1 |
-| **42, 43, 44, 45** | IN1..IN4 da placa ULN2003 do motor 2 |
+| **42, 43, 44, 45** | IN1..IN4 da placa ULN2003 do motor 2 (só com `USAR_MOTOR2 = true`; por defeito está **1 motor só**) |
 | **30** | IN do módulo de relé da fechadura (VCC 5V, GND) |
 | **34** | OUT do sensor de presença PIR (VCC 5V, GND) |
 | **36** | contacto da porta: micro-interruptor COM → 36, NO → GND |
@@ -60,17 +60,17 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 **Mecânica: varão roscado M10, passo 1,75 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,75 mm por volta** (`MM_POR_VOLTA = 1.75`). Pôr massa / óleo de silicone no varão.
 Eixo do motor (5 mm) ao varão (10 mm): acoplador flexível 5×10 mm.
 
-Por defeito cada metade abre **10 cm** (`ABERTURA_MM = 100`) = **57,1 voltas** do motor: **~1 min 45 s** a 12 V com resistência (`VEL:900`), ~2 min 45 s a 5 V (e o mesmo para fechar). Com os 2 motores (um por metade, ao mesmo tempo) a abertura total é de 20 cm no mesmo tempo.
+Por defeito cada metade abre **12 cm** (`ABERTURA_MM = 120`) = **68,6 voltas** do motor: **~3 min 30 s** a 12 V com resistência (`VEL:1500`, pulsos mais lentos para o motor ter força para rodar). Se rodar bem, experimente `VEL:1200` (~2 min 50 s); se vibrar sem rodar, `VEL:2000`.
 
 > Mais rápido: varão trapezoidal T8 (`ROSCA:8`, 10 cm em ~25 s), correia GT2 com polia de 20 dentes (`ROSCA:40`, ~5 s), ou motor NEMA 17 com A4988 (o M10 a ~300 rpm abre 10 cm em ~12 s).
 
 | Comando | Efeito |
 |---|---|
-| `VOLTAS:57.1` | abertura em voltas do motor (57,1 × 1,75 = 100 mm) |
+| `VOLTAS:68.6` | abertura em voltas do motor (68,6 × 1,75 = 120 mm) |
 | `ABERTURA:70` | quanto cada metade se afasta (mm) |
 | `ROSCA:1.75` | passo do varão roscado (mm por volta; M10 = 1.75, M8 = 1.25, M6 = 1, T8 = 8) |
 | `CARRETO:12` | só se trocar o varão por um carreto: diâmetro em mm |
-| `VEL:900` | velocidade máxima (µs por passo; menor = mais rápido) |
+| `VEL:1500` | velocidade máxima (µs por passo; menor = mais rápido) |
 | `CAL` | mostra passos/mm, passos totais, tempo, posição e velocidade |
 | `MOVER:5` / `MOVER:-5` | anda 5 mm para acertar a posição |
 | `ZERO` | a posição atual passa a ser "fechada" |
@@ -84,7 +84,7 @@ Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,6
 - **Resistência = 0,7 × resistência de uma bobina, 5 W.** Medir com o multímetro entre o fio vermelho e o laranja: 50 Ω → **33 Ω 5 W**; 25 Ω → **18 Ω 5 W**.
 - O motor anda em **passo inteiro** (2 bobinas sempre ligadas). A resistência deixa passar só a corrente normal do motor; os 12 V fazem a corrente subir mais depressa em cada passo → **mais velocidade sem aquecer**.
 - **Sem a resistência, o motor de 5 V queima a 12 V.** A resistência aquece (normal): longe do cartão e do esferovite.
-- Velocidade por defeito `VEL:900` ≈ 33 rpm (a 5 V eram ~21 rpm). 10 cm com o varão M10 ≈ **1 min 45 s** (a 5 V: ~2 min 45 s).
+- Velocidade por defeito `VEL:1500` ≈ 20 rpm (passo inteiro). 12 cm com o varão M10 ≈ **3 min 30 s**. Se o motor vibrar sem rodar: pulsos mais lentos (`VEL:2000`), confirmar IN1..IN4 → D38, D39, D40, D41 por esta ordem e a resistência (com resistência alta demais o motor fica sem força).
 - Encontrar o máximo: `VEL:850`, `VEL:800`… até começar a falhar; depois voltar ao último que funcionou + 50.
 
 **Outros modos** (mudar no início do programa):
@@ -149,3 +149,6 @@ Mensagens enviadas pelo Mega: `ENTRADA:DC:0010512820`, `NEGADO:DC:0010512820`, `
 3. Feche o Serial Monitor e *vMicro → Build & Upload*.
 
 Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
+
+### Só 1 motor
+`USAR_MOTOR2 = false` (por defeito): só o motor 1 (IN1..IN4 → D38..D41) recebe pulsos. Quando ligar o 2.º motor, pôr `true`.
