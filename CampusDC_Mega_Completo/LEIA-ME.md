@@ -27,9 +27,9 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 |---|---|
 | **12, 11, 5, 4, 3, 2** | LCD RS, E, D4, D5, D6, D7 |
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
-| **D22** | botão do portão: abre / fecha (o outro lado ao GND) |
+| **D22** | botão abrir maquete: abre / fecha (o outro lado ao GND) |
 | **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
-| **D47** | botão parar: para os motores do portão (ao GND) |
+| **D47** | botão parar: para os motores da maquete (ao GND) |
 | **D48** | botão mensagem seguinte no LCD (ao GND) |
 | **D24** | fim de curso, opcional (ao GND) — ativar `USAR_FIM_DE_CURSO` |
 | **GND** | preto do leitor **e** −V da fonte de 12 V (GND comum) |
@@ -77,16 +77,16 @@ Menor `INTERVALO_MIN_US` = mais rápido. Se o motor vibrar sem rodar, aumentar (
 
 - Torre normal: LEDs a cintilar; a abrir/fechar: luz a subir/descer; aberta: acesos; cartão aceite: piscam; alarme: estrela a piscar.
 
-### Portão com 2 motores
+### Abrir maquete (2 motores)
 
 - Cada motor 28BYJ-48 liga à sua placa ULN2003 (ficha de 5 fios).
 - `+` e `−` das placas ULN2003: fonte com a tensão do motor (ver a etiqueta do motor: **5V** ou **12V**).
   O `−` também ao GND do Mega. **Não** alimentar os motores pelo 5V do Mega.
-- Ligar o Mega com o portão **fechado**: é a posição de partida.
+- Ligar o Mega com a maquete **fechada**: é a posição de partida.
 - A distância de abertura define-se em voltas ou em mm, e a velocidade com `INTERVALO_MIN_US` (ver acima).
 - Se uma folha rodar ao contrário, trocar `INVERTER_M1` ou `INVERTER_M2`.
 - O fim de curso (D24), se ativado, para os motores e mostra ALARME.
-- O botão **parar** (D47) ou o comando `PARAR` param o portão a meio; um toque no botão do portão (D22) volta a abrir.
+- O botão **parar** (D47) ou o comando `PARAR` param a maquete a meio; um toque no botão abrir maquete (D22) volta a abrir.
 
 ### Porta do DC
 
@@ -111,7 +111,7 @@ Menor `INTERVALO_MIN_US` = mais rápido. Se o motor vibrar sem rodar, aumentar (
 |---|---|
 | `MSG:linha1\|linha2` | guarda e mostra uma mensagem (até 3, ficam na EEPROM) |
 | `LIMPAR` / `LISTA` | apaga / lista as mensagens guardadas |
-| `ABRIR` / `FECHAR` / `PARAR` / `ERRO` | comanda o portão pelo USB |
+| `ABRIR` / `FECHAR` / `PARAR` / `ERRO` | abre / fecha a maquete pelo USB |
 | `APRENDER` | o próximo cartão passado fica autorizado (20 s para o passar) |
 | `CARTOES` | lista os cartões autorizados (até 20, ficam na EEPROM) |
 | `ADD:0010512820` / `DEL:0010512820` | junta / apaga um cartão pelo número |

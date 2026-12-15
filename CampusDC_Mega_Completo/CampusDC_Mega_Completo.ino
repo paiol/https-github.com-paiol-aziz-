@@ -1,11 +1,11 @@
 /*
   ============================================================
    Campus DC Natal — DEI / CV Telecom
-   MEGA 2560 COMPLETO: LCD 16x2 + PORTAO + PORTA DO DC
+   MEGA 2560 COMPLETO: LCD 16x2 + ABRIR MAQUETE + PORTA DO DC
   ============================================================
    Um so programa no Arduino Mega 2560 (5 V), que junta:
      - mensagens no LCD 1602 e comandos do tablet (EEPROM)
-     - botao do portao e fim de curso
+     - abrir maquete (motores), botoes e fim de curso
      - controlo de acesso da porta do DC: leitor de cartoes de
        125 kHz com saida Wiegand (12 V), sensor de presenca (PIR)
        e rele da fechadura
@@ -28,25 +28,25 @@
     8 D1  -> (nao ligar)
    Se nao aparecer nada, rodar o potenciometro (contraste).
 
-   PORTAO
+   ABRIR MAQUETE
    ----------------------------------------------------------
      Botoes (cada um entre o pino e GND):
-       D22 portao: 1 toque abre (A ABRIR -> ABERTO), outro fecha
+       D22 maquete: 1 toque abre (A ABRIR -> ABERTO), outro fecha
        D46 saida : abre a porta do DC por dentro
-       D47 parar : para os motores do portao (toque no D22 continua)
+       D47 parar : para os motores da maquete (toque no D22 continua)
        D48 msg   : passa logo para a mensagem seguinte no LCD
-     LED do Mega (D13) = portao aberto.
+     LED do Mega (D13) = maquete aberta.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
-     2 motores de passo 28BYJ-48 (um por folha do portao), cada um
+     2 motores de passo 28BYJ-48 (um por metade da maquete), cada um
      com a sua placa ULN2003:
        motor 1: IN1..IN4 -> D38, D39, D40, D41
        motor 2: IN1..IN4 -> D42, D43, D44, D45
        + / - da placa ULN2003: fonte com a tensao do motor (ver a
        etiqueta: 5V ou 12V) e - tambem ao GND do Mega. Nao
        alimentar os motores pelo 5V do Mega (corrente a mais).
-     Ligar o Mega com o portao FECHADO (e a posicao de partida).
-     Na maquete o "portao" e a abertura pelo corredor: cada motor
+     Ligar o Mega com a maquete FECHADA (e a posicao de partida).
+     A maquete abre pelo corredor: cada motor
      afasta uma metade (modulo A / modulo B) com carreto e
      cremalheira (ou correia).
 
@@ -104,7 +104,7 @@
    ----------------------------------------------------------
      MSG:Feliz Natal|Equipa DEI  -> linha 1 | linha 2 (max 16 cada)
      LIMPAR / LISTA              -> apaga / mostra mensagens guardadas
-     ABRIR / FECHAR / PARAR / ERRO -> comanda o portao
+     ABRIR / FECHAR / PARAR / ERRO -> abre / fecha a maquete
      APRENDER                    -> o proximo cartao passado fica
                                     autorizado
      CARTOES                     -> lista os cartoes autorizados
@@ -133,13 +133,13 @@
 
 #define ENTRADA Serial1                   // RX1 = D19: entrada extra opcional
 
-// ---------- portao (ajustar a montagem real) ----------
-const uint8_t  PIN_BOTAO    = 22;    // botao do portao, para GND
+// ---------- abrir maquete (ajustar a montagem real) ----------
+const uint8_t  PIN_BOTAO    = 22;    // botao abrir/fechar maquete, para GND
 const uint8_t  PIN_BT_SAIDA = 46;    // botao de saida da porta do DC, para GND
-const uint8_t  PIN_BT_PARAR = 47;    // botao para parar o portao, para GND
+const uint8_t  PIN_BT_PARAR = 47;    // botao para parar a maquete, para GND
 const uint8_t  PIN_BT_MSG   = 48;    // botao "mensagem seguinte", para GND
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
-const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = portao aberto
+const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
 // motores de passo 28BYJ-48 + ULN2003 (meio passo)
 const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // IN1..IN4 do motor 1
 const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // IN1..IN4 do motor 2
@@ -188,7 +188,7 @@ const bool          PRESENCA_ABRE     = true;    // PIR do lado de dentro abre p
 const unsigned long AQUECER_PIR_MS    = 30000UL; // o PIR da sinais falsos ao ligar
 const unsigned long TEMPO_APRENDER_MS = 20000UL;
 
-// estados do portao (constantes simples: o IntelliSense do Visual Micro
+// estados da maquete (constantes simples: o IntelliSense do Visual Micro
 // nao gosta de enum nos parametros das funcoes)
 const uint8_t FECHADO = 0, ABRINDO = 1, ABERTO = 2, FECHANDO = 3, ERRO = 4, PARADO = 5;
 uint8_t       estado = FECHADO;
@@ -283,7 +283,7 @@ void evento(const char* l1, const char* l2) {
   tEvento = millis();
 }
 
-// ---------------- motores do portao ----------------
+// ---------------- motores da maquete ----------------
 const uint8_t MEIO_PASSO[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
 long          posMotor = 0;     // 0 = fechado, passosAbrir = aberto
 float         aberturaMm = ABERTURA_MM, carretoMm = DIAMETRO_CARRETO_MM;
@@ -344,7 +344,7 @@ void bobinas(bool ligar) {
 }
 
 // chamado no loop: da um passo de cada vez, sem parar o resto do programa
-void moverPortao() {
+void moverMaquete() {
   if (posMotor == alvoMotor) {
     if (bobinasLigadas) bobinas(false);
     return;
@@ -363,7 +363,7 @@ void moverPortao() {
   bobinas(true);
 }
 
-// ---------------- portao ----------------
+// ---------------- abrir maquete ----------------
 void processar(const char* m);
 
 void mudarEstado(uint8_t e) {
@@ -383,7 +383,7 @@ void mudarEstado(uint8_t e) {
     case FECHADO:  break;                   // o LCD volta sozinho ao ciclo
   }
   if (txt) { Serial.println(txt); processar(txt); }
-  else Serial.println(F("Portao fechado"));
+  else Serial.println(F("Maquete fechada"));
 }
 
 // ---------------- botoes ----------------
@@ -416,7 +416,7 @@ bool botaoCarregado(uint8_t i) {
 }
 
 void lerBotao() {
-  if (botaoCarregado(0)) {                    // portao: abre se fechado, fecha se aberto
+  if (botaoCarregado(0)) {                    // maquete: abre se fechada, fecha se aberto
     if (estado == FECHADO || estado == ERRO || estado == PARADO) mudarEstado(ABRINDO);
     else if (estado == ABERTO)                                   mudarEstado(FECHANDO);
   }
@@ -534,7 +534,7 @@ uint32_t descodificar(uint64_t d, uint8_t n) {
 }
 
 // sinal no leitor: LED verde e apito (so se USAR_SINAIS_LEITOR)
-// sem delay(), para nao parar os motores do portao
+// sem delay(), para nao parar os motores da maquete
 unsigned long tSinal = 0, durBip = 0, durLed = 0;
 
 void sinalLeitor(bool ok) {
@@ -881,7 +881,7 @@ void processar(const char* m) {
   else if (!strcmp(m, "ESTADO:ABERTO"))   evento("   ABERTO!      ", "Veja os racks   ");
   else if (!strcmp(m, "ESTADO:FECHANDO")) evento("  A FECHAR...   ", "Obrigado!       ");
   else if (!strcmp(m, "ESTADO:ERRO"))     evento("   ALARME!      ", "Pai Natal vem ai");
-  else if (!strcmp(m, "ESTADO:PARADO"))   evento(" PORTAO PARADO  ", "Toque p/ seguir ");
+  else if (!strcmp(m, "ESTADO:PARADO"))   evento(" MAQUETE PARADA ", "Toque p/ seguir ");
   else if (!strncmp(m, "MSG:", 4)) {
     const char* txt = m + 4;
     const char* sep = strchr(txt, '|');
@@ -964,8 +964,8 @@ void loop() {
   tratarAutomatico();
   atualizarTorre();
 
-  // motores do portao e fim do movimento
-  moverPortao();
+  // motores da maquete e fim do movimento
+  moverMaquete();
   if ((estado == ABRINDO || estado == FECHANDO) && posMotor == alvoMotor)
     mudarEstado(estado == ABRINDO ? ABERTO : FECHADO);
   // alarme: fim de curso ativo durante o movimento
