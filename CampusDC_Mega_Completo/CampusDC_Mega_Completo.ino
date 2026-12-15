@@ -61,8 +61,8 @@
 
    ABERTURA AUTOMATICA
    ----------------------------------------------------------
-     Abre sozinha (motor a funcionar) ao aproximar um cartao do
-     leitor ou quando um sensor de presenca ve alguem: o PIR da
+     Abre sozinha (motor a funcionar) ao aproximar um cartao
+     gravado (autorizado) do leitor ou quando um sensor de presenca ve alguem: o PIR da
      porta (D34) ou o PIR dos visitantes (D35).
      Fecha sozinha FECHO_AUTO_MS (30 s) depois de deixar de haver
      movimento. Se aparecer alguem a fechar, volta a abrir.
@@ -155,7 +155,7 @@ const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao co
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // abertura automatica
 const bool     ABRIR_COM_CARTAO   = true;     // cartao autorizado abre a maquete
-const bool     QUALQUER_CARTAO_ABRE_MAQUETE = true;  // qualquer cartao aproximado poe o motor a abrir
+const bool     QUALQUER_CARTAO_ABRE_MAQUETE = false; // true: qualquer cartao poe o motor a abrir (false: so os gravados)
                                                      // (a fechadura do DC so abre com cartao autorizado)
 const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
 const bool     USAR_PIR_MAQUETE   = true;     // 2.o PIR, virado para os visitantes
