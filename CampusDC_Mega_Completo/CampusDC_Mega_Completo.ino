@@ -32,13 +32,10 @@
    ----------------------------------------------------------
      Botoes (cada um entre o pino e GND):
        D22 maquete: 1 toque abre, outro fecha (tambem a meio do movimento)
-                   e ao fechar tranca a porta do DC. Sem toque, a maquete
-                   e a porta fecham sozinhas 10 s depois de abrir.
+                   e ao fechar tranca a porta do DC (igual ao cartao).
        D46 saida : abre a porta do DC por dentro
        D47 parar : para os motores da maquete (toque no D22 continua)
        D48 msg   : passa logo para a mensagem seguinte no LCD
-       D32 fechar: fecha a maquete e tranca logo a porta do DC
-                   (os sensores nao a voltam a abrir durante 10 s)
      LED do Mega (D13) = maquete aberta.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
@@ -100,19 +97,14 @@
      MOVER:5 / MOVER:-5 (anda 5 mm, para acertar), ZERO (posicao
      atual = fechada).
 
-   ABERTURA AUTOMATICA
+   CARTAO E BOTAO D22 (fazem a mesma coisa)
    ----------------------------------------------------------
-     CARTAO: 1.a vez abre a maquete; com a maquete aberta (ou a
-     abrir), passar outra vez o cartao FECHA a maquete e tranca a
-     porta (CARTAO_FECHA). Os botoes continuam a funcionar.
-     Abre sozinha (motor a funcionar) ao aproximar um cartao
-     gravado (autorizado) do leitor ou quando um sensor de presenca ve alguem: o PIR da
-     porta (D34) ou o PIR dos visitantes (D35).
-     Fecha sozinha FECHO_AUTO_MS (10 s) depois de acabar de abrir.
-     Se aparecer alguem a fechar, volta a abrir.
-     Os PIR e o contacto da porta estao desligados no programa
-     (USAR_PRESENCA, USAR_PIR_MAQUETE, USAR_CONTACTO = false): um pino
-     solto da sinais falsos. Por true quando estiverem ligados.
+     Maquete fechada (ou parada): abre.
+     Maquete aberta ou a abrir: fecha e tranca a porta do DC.
+     Ao fechar recua sempre exatamente o que avancou.
+     A maquete NAO fecha sozinha (so com cartao, D22 ou FECHAR).
+     O codigo do sensor de aproximacao (PIR D34/D35) esta comentado
+     (desligado); o contacto da porta tambem (USAR_CONTACTO = false).
 
    TORRE (ARVORE DE NATAL)
    ----------------------------------------------------------
@@ -122,7 +114,7 @@
        acesas. Cartao aceite: piscam. Alarme: estrela a piscar.
      Paineis solares e unidades AC da maquete sao so ilustrativos.
 
-   PORTA DO DC (1 leitor, 1 rele, 1 sensor de presenca)
+   PORTA DO DC (1 leitor, 1 rele)
    ----------------------------------------------------------
      Leitor Wiegand (cores habituais; confirmar na etiqueta):
        vermelho +12V -> + da fonte 12 V
@@ -133,18 +125,16 @@
      Os fios D0/D1 devem ter ~5 V sem cartao (medir antes de
      ligar ao Mega; se tiverem 12 V, usar divisor 10k/4,7k).
      Rele da fechadura: IN -> D30, VCC -> 5V, GND -> GND
-     Sensor de presenca PIR: OUT -> D34, VCC -> 5V, GND -> GND
-     Cartao autorizado e sensor de presenca: SO abrem a maquete
-     (a fechadura fica trancada). Para abrirem tambem a porta:
-     CARTAO_ABRE_PORTA / PRESENCA_ABRE = true (abre 10 s).
+     (Sensor de presenca PIR: codigo comentado, nao ligar.)
+     Cartao autorizado: SO abre/fecha a maquete (a fechadura fica
+     trancada). Para abrir tambem a porta: CARTAO_ABRE_PORTA = true
+     (abre 10 s).
      A porta abre pelo botao de saida (D46) e pelo comando ABRIR1.
      Fechadura 12 V com fonte propria nos contactos COM/NO do rele.
      Contacto da porta (micro-interruptor): COM -> D36, NO -> GND.
        Porta fechada carrega no interruptor. Avisa se a porta for
        aberta sem cartao (PORTA FORCADA) ou ficar aberta mais de
        30 s, e tranca logo que a porta volta a fechar.
-     Sem PIR ligado: USAR_PRESENCA = false (pino solto abre a porta
-     sozinho).
      O numero do cartao aparece como esta impresso nele
      (ex.: 0010512820). Cartoes ja autorizados no programa:
      CARTOES_FIXOS (0010511316 e 0010512820).
@@ -191,8 +181,6 @@ const uint8_t  PIN_BOTAO    = 22;    // botao abrir/fechar maquete, para GND
 const uint8_t  PIN_BT_SAIDA = 46;    // botao de saida da porta do DC, para GND
 const uint8_t  PIN_BT_PARAR = 47;    // botao para parar a maquete, para GND
 const uint8_t  PIN_BT_MSG   = 48;    // botao "mensagem seguinte", para GND
-const uint8_t  PIN_BT_FECHAR = 32;   // botao fechar: maquete + porta do DC, para GND
-const unsigned long BLOQUEIO_FECHAR_MS = 10000UL;  // depois do botao fechar, os PIR nao reabrem
 const uint8_t  PIN_FIM      = 24;    // fim de curso / alarme para GND (opcional)
 const uint8_t  PIN_LED_ABERTO = LED_BUILTIN;  // aceso = maquete aberta
 // ---- motores: escolher o driver e o motor ----
@@ -231,16 +219,13 @@ const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_ULN2
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 3000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
-// abertura automatica
-const bool     ABRIR_COM_CARTAO   = true;     // cartao autorizado abre a maquete
-const bool     CARTAO_FECHA       = true;     // com a maquete aberta, o mesmo cartao fecha-a
-const bool     QUALQUER_CARTAO_ABRE_MAQUETE = false; // true: qualquer cartao poe o motor a abrir (false: so os gravados)
+// cartao: abre / fecha a maquete (igual ao botao D22)
+const bool     QUALQUER_CARTAO_ABRE_MAQUETE = false; // true: qualquer cartao abre/fecha (false: so os gravados)
                                                      // (a fechadura do DC so abre com cartao autorizado)
-const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
-const bool     USAR_PIR_MAQUETE   = false;    // 2.o PIR (D35); true SO quando estiver ligado (pino solto = falsos sinais)
-const uint8_t  PIN_PIR_MAQUETE    = 35;
-const bool     FECHO_AUTOMATICO   = true;
-const unsigned long FECHO_AUTO_MS = 10000UL;  // aberta: fecha sozinha 10 s depois de acabar de abrir
+// ---- SENSOR DE APROXIMACAO (PIR) - codigo comentado ----
+// const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
+// const bool     USAR_PIR_MAQUETE   = false;    // 2.o PIR (D35)
+// const uint8_t  PIN_PIR_MAQUETE    = 35;
 // torre (arvore de Natal)
 const uint8_t  PIN_TORRE[4] = {6, 7, 8, 9};   // LEDs da arvore (PWM), de baixo para cima
 const uint8_t  PIN_ESTRELA  = 10;             // LED da estrela (PWM)
@@ -253,7 +238,7 @@ const bool    USAR_SINAIS_LEITOR = false;  // true se ligar azul/amarelo
 const uint8_t PIN_LEITOR_LED = 26;   // azul: LOW = LED verde do leitor
 const uint8_t PIN_LEITOR_BIP = 28;   // amarelo: LOW = apita
 const uint8_t PIN_RELE      = 30;    // IN do modulo de rele
-const uint8_t PIN_PRESENCA  = 34;    // OUT do sensor PIR
+// const uint8_t PIN_PRESENCA  = 34;    // OUT do sensor PIR (comentado)
 const uint8_t PIN_CONTACTO  = 36;    // micro-interruptor da porta (COM), NO ao GND
 const bool    USAR_CONTACTO = false; // true quando o micro-interruptor (D36) estiver ligado
 const bool    CONTACTO_FECHADA_LOW = true;  // true: porta fechada = interruptor carregado (NO)
@@ -261,11 +246,11 @@ const unsigned long TEMPO_ABERTA_ALARME_MS = 30000UL;  // aviso se ficar aberta 
 const bool    TRANCAR_AO_FECHAR = true;     // tranca logo que a porta fecha
 const uint8_t RELE_LIGADO   = LOW;   // a maioria dos modulos de rele liga com LOW
 const unsigned long TEMPO_PORTA_MS    = 10000UL; // a fechadura tranca sozinha 10 s depois de abrir
-const bool          USAR_PRESENCA     = false;   // true SO quando o PIR (D34) estiver ligado (pino solto = falsos sinais)
-const bool          PRESENCA_ABRE     = false;   // true: o PIR tambem abre a fechadura da porta
+// const bool          USAR_PRESENCA     = false;   // PIR (D34) - comentado
+// const bool          PRESENCA_ABRE     = false;   // true: o PIR tambem abre a fechadura da porta
+// const unsigned long AQUECER_PIR_MS    = 30000UL; // o PIR da sinais falsos ao ligar
 const bool          CARTAO_ABRE_PORTA = false;   // true: o cartao tambem abre a fechadura da porta
-                                                 // (false: cartao e PIR so abrem a maquete)
-const unsigned long AQUECER_PIR_MS    = 30000UL; // o PIR da sinais falsos ao ligar
+                                                 // (false: o cartao so abre/fecha a maquete)
 const unsigned long TEMPO_APRENDER_MS = 20000UL;
 
 // estados da maquete (constantes simples: o IntelliSense do Visual Micro
@@ -539,12 +524,12 @@ void mudarEstado(uint8_t e) {
 void abrirPorta();
 void saidaPorBotao();
 void mensagemSeguinte();
-void botaoFechar();
+void alternarMaquete(const char* quem);
 void trancar();
 extern bool fechaduraAberta;
 
-const uint8_t NUM_BT = 5;
-const uint8_t PIN_BT[NUM_BT] = {PIN_BOTAO, PIN_BT_SAIDA, PIN_BT_PARAR, PIN_BT_MSG, PIN_BT_FECHAR};
+const uint8_t NUM_BT = 4;
+const uint8_t PIN_BT[NUM_BT] = {PIN_BOTAO, PIN_BT_SAIDA, PIN_BT_PARAR, PIN_BT_MSG};
 bool          btUltimo[NUM_BT], btEstavel[NUM_BT];
 unsigned long btMuda[NUM_BT];
 
@@ -575,22 +560,14 @@ bool botaoCarregado(uint8_t i) {
 }
 
 void lerBotao() {
-  if (botaoCarregado(0)) {                    // maquete: abre se fechada, fecha se aberto
-    if (estado == FECHADO || estado == ERRO || estado == PARADO) mudarEstado(ABRINDO);
-    else if (estado == ABERTO || estado == ABRINDO) {             // fecha a maquete e tranca a porta
-      if (fechaduraAberta) trancar();
-      mudarEstado(FECHANDO);
-    }
-    else if (estado == FECHANDO)                                 mudarEstado(ABRINDO);
-  }
+  if (botaoCarregado(0)) alternarMaquete("botao D22");   // igual ao cartao
   if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
   if (botaoCarregado(2) && (estado == ABRINDO || estado == FECHANDO)) mudarEstado(PARADO);
   if (botaoCarregado(3)) mensagemSeguinte();  // LCD
-  if (botaoCarregado(4)) botaoFechar();       // fecha maquete + tranca porta
 }
 
 // ================= TORRE E ABERTURA AUTOMATICA =================
-unsigned long tFesta = 0, tAlarmeTorre = 0, tUltimoMovimento = 0, tFecharBotao = 0;
+unsigned long tFesta = 0, tAlarmeTorre = 0;
 
 void torreFesta()  { tFesta = millis(); }        // cartao aceite: tudo a piscar
 void torreAlarme() { tAlarmeTorre = millis(); }  // alarme: estrela a piscar
@@ -632,37 +609,33 @@ void atualizarTorre() {
   analogWrite(PIN_ESTRELA, estrelaB);
 }
 
-// abre a maquete sozinha (cartao ou visitante)
-void abrirMaqueteAuto(const char* porque) {
-  // depois do botao fechar, so um cartao volta a abrir (durante BLOQUEIO_FECHAR_MS)
-  if (tFecharBotao && millis() - tFecharBotao < BLOQUEIO_FECHAR_MS && strcmp(porque, "cartao")) return;
-  tUltimoMovimento = millis();
-  if (estado == FECHADO || estado == FECHANDO) {
-    Serial.print(F("ABERTURA AUTOMATICA: ")); Serial.println(porque);
-    mudarEstado(ABRINDO);
+// cartao e botao D22: abre se fechada / parada, fecha (e tranca a porta) se aberta / a abrir
+void alternarMaquete(const char* quem) {
+  Serial.print(F("MAQUETE: ")); Serial.println(quem);
+  if (estado == ABERTO || estado == ABRINDO) {
+    if (fechaduraAberta) trancar();
+    mudarEstado(FECHANDO);                    // recua o que avancou
+  } else {
+    mudarEstado(ABRINDO);                     // fechada, parada, erro ou a fechar
   }
 }
 
+/* ---- SENSOR DE APROXIMACAO (PIR D35) - codigo comentado ----
 void tratarAutomatico() {
   static bool pirAnt = false;
   unsigned long agora = millis();
   if (USAR_PIR_MAQUETE && agora > AQUECER_PIR_MS) {
     bool v = digitalRead(PIN_PIR_MAQUETE) == HIGH;
-    if (v) tUltimoMovimento = agora;           // enquanto ha movimento nao fecha
-    if (v && !pirAnt) abrirMaqueteAuto("visitante");
+    if (v && !pirAnt && (estado == FECHADO || estado == FECHANDO)) mudarEstado(ABRINDO);
     pirAnt = v;
   }
-  // fecha sozinha depois de FECHO_AUTO_MS sem movimento
-  if (FECHO_AUTOMATICO && estado == ABERTO && agora - tEstado > FECHO_AUTO_MS) {
-    Serial.println(F("FECHO AUTOMATICO"));
-    mudarEstado(FECHANDO);
-  }
 }
+---- fim do codigo comentado ---- */
 
 void iniciarTorre() {
   for (uint8_t i = 0; i < 4; i++) pinMode(PIN_TORRE[i], OUTPUT);
   pinMode(PIN_ESTRELA, OUTPUT);
-  pinMode(PIN_PIR_MAQUETE, INPUT);
+  // pinMode(PIN_PIR_MAQUETE, INPUT);          // PIR comentado
 }
 
 // ================= LEITOR DE CARTOES WIEGAND =================
@@ -866,27 +839,22 @@ void cartaoLido(uint32_t c) {
     return;
   }
   int8_t i = procurarCartao(c);
-  if (i >= 0 && CARTAO_FECHA && (estado == ABERTO || estado == ABRINDO)) {
-    // maquete aberta (ou a abrir): o cartao fecha-a e tranca a porta
-    Serial.print(F("FECHAR:CARTAO:")); Serial.println(t);
-    if (fechaduraAberta) trancar();
-    sinalLeitor(true);
-    mudarEstado(FECHANDO);                    // LCD: A FECHAR...
-    return;
-  }
   if (i >= 0) {
-    if (CARTAO_ABRE_PORTA) abrirPorta();
-    Serial.print(F("ENTRADA:DC:")); Serial.println(t);
-    snprintf(l2, sizeof(l2), "Cartao n.%d", i + 1);
-    evento(CARTAO_ABRE_PORTA ? "DC: ENTRADA OK  " : "  BEM-VINDO!    ", l2);
+    Serial.print(F("CARTAO:DC:")); Serial.println(t);
     sinalLeitor(true);
-    torreFesta();
-    if (ABRIR_COM_CARTAO) abrirMaqueteAuto("cartao");
+    bool vaiAbrir = !(estado == ABERTO || estado == ABRINDO);
+    alternarMaquete("cartao");                // igual ao botao D22
+    if (vaiAbrir) {
+      if (CARTAO_ABRE_PORTA) abrirPorta();
+      snprintf(l2, sizeof(l2), "Cartao n.%d", i + 1);
+      evento(CARTAO_ABRE_PORTA ? "DC: ENTRADA OK  " : "  BEM-VINDO!    ", l2);
+      torreFesta();
+    }
   } else {
     Serial.print(F("NEGADO:DC:")); Serial.println(t);
     evento("DC: NEGADO      ", t);
     sinalLeitor(false);
-    if (QUALQUER_CARTAO_ABRE_MAQUETE) abrirMaqueteAuto("cartao");  // a porta continua trancada
+    if (QUALQUER_CARTAO_ABRE_MAQUETE) alternarMaquete("cartao");  // a porta continua trancada
     else torreAlarme();
   }
 }
@@ -898,31 +866,21 @@ void saidaPorBotao() {
   evento("DC: SAIDA       ", "Ate logo!       ");
 }
 
-// botao D32: fecha a maquete e tranca a porta do DC
-void botaoFechar() {
-  Serial.println(F("FECHAR:BOTAO"));
-  tFecharBotao = millis();
-  if (fechaduraAberta) trancar();
-  if (estado != FECHADO && estado != FECHANDO) mudarEstado(FECHANDO);   // LCD: A FECHAR...
-  else evento("  A FECHAR...   ", "Porta trancada  ");
-}
-
-// sensor de presenca do lado de dentro
+/* ---- SENSOR DE APROXIMACAO (PIR D34) - codigo comentado ----
 void presenca() {
   Serial.println(F("PRESENCA:DC"));
-  if (PRESENCA_ABRE_MAQUETE) abrirMaqueteAuto("sensor de presenca");
+  if (PRESENCA_ABRE_MAQUETE && (estado == FECHADO || estado == FECHANDO)) mudarEstado(ABRINDO);
   if (PRESENCA_ABRE) {
     abrirPorta();
     evento("DC: SAIDA       ", "Ate logo!       ");
-  } else if (!PRESENCA_ABRE_MAQUETE) {
-    evento("DC: presenca    ", "Passe o cartao  ");
   }
 }
+---- fim do codigo comentado ---- */
 
 void iniciarAcesso() {
   digitalWrite(PIN_RELE, !RELE_LIGADO);       // fechada antes de ser saida
   pinMode(PIN_RELE, OUTPUT);
-  pinMode(PIN_PRESENCA, INPUT);
+  // pinMode(PIN_PRESENCA, INPUT);            // PIR comentado
   pinMode(PIN_CONTACTO, INPUT_PULLUP);
   pinMode(PIN_LEITOR_LED, INPUT);             // solto = desligado
   pinMode(PIN_LEITOR_BIP, INPUT);
@@ -942,7 +900,6 @@ void iniciarAcesso() {
 void tratarAcesso() {
   static uint32_t ultimo = 0;
   static unsigned long tUltimo = 0;
-  static bool pirAnt = false;
   unsigned long agora = millis();
 
   if (aprender && agora - tAprender > TEMPO_APRENDER_MS) {
@@ -967,12 +924,14 @@ void tratarAcesso() {
     }
   }
 
+  /* ---- SENSOR DE APROXIMACAO (PIR D34) - codigo comentado ----
+  static bool pirAnt = false;
   if (USAR_PRESENCA && agora > AQUECER_PIR_MS) {
     bool v = digitalRead(PIN_PRESENCA) == HIGH;
-    if (v && PRESENCA_ABRE_MAQUETE) tUltimoMovimento = agora;  // com gente nao fecha
     if (v && !pirAnt) presenca();             // so no inicio do movimento
     pirAnt = v;
   }
+  ---- fim do codigo comentado ---- */
 
   tratarContacto();
   fecharPorta();
@@ -1069,8 +1028,7 @@ bool comandoAcesso(const char* m) {
       Serial.print(digitalRead(PIN_BT[i]) == LOW ? F("=carregado  ") : F("=solto  "));
     }
     Serial.println();
-    Serial.print(F("PIR D34=")); Serial.print(digitalRead(PIN_PRESENCA));
-    Serial.print(F("  PIR D35=")); Serial.print(digitalRead(PIN_PIR_MAQUETE));
+    Serial.print(F("PIR: comentado (desligado)"));
     if (USAR_CONTACTO) { Serial.print(F("  contacto D36=")); Serial.println(digitalRead(PIN_CONTACTO)); }
     else Serial.println(F("  contacto da porta: desligado"));
     Serial.print(F("Estado da maquete: ")); Serial.print(estado);
@@ -1174,7 +1132,7 @@ void loop() {
   lerLinha(ENTRADA, bufM, sizeof(bufM), posM);
   lerBotao();
   tratarAcesso();
-  tratarAutomatico();
+  // tratarAutomatico();                     // PIR comentado; a maquete nao fecha sozinha
   atualizarTorre();
 
   // fim do movimento (os passos sao dados pela interrupcao do temporizador 5)

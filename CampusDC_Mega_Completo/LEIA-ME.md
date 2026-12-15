@@ -6,7 +6,7 @@ Um só programa para o **Arduino Mega 2560**, que junta:
 - abertura da maquete pelo corredor com **2 motores de passo 28BYJ-48** (um por metade), calibrada em mm, **automática** (cartão ou visitante) e com botões;
 - **LEDs na torre** (árvore de Natal + estrela);
 - painéis solares e unidades AC da maquete são só ilustrativos (sem ligações).
-- controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 sensor de presença (PIR), 1 relé da fechadura e 1 micro-interruptor como contacto da porta.
+- controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 relé da fechadura e 1 micro-interruptor como contacto da porta.
 
 Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
@@ -31,7 +31,6 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
 | **D47** | botão parar: para os motores da maquete (ao GND) |
 | **D48** | botão mensagem seguinte no LCD (ao GND) |
-| **D32** | botão **fechar**: fecha a maquete e tranca logo a porta do DC (ao GND); os sensores não a reabrem durante 10 s |
 | **D24** | fim de curso, opcional (ao GND) — ativar `USAR_FIM_DE_CURSO` |
 | **GND** | preto do leitor **e** −V da fonte de 12 V (GND comum) |
 | **20** | verde (D0) do leitor |
@@ -40,9 +39,9 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **38, 39, 40, 41** | IN1..IN4 da placa ULN2003 do motor 1 |
 | **42, 43, 44, 45** | IN1..IN4 da placa ULN2003 do motor 2 (só com `USAR_MOTOR2 = true`; por defeito está **1 motor só**) |
 | **30** | IN do módulo de relé da fechadura (VCC 5V, GND) |
-| **34** | OUT do sensor de presença PIR (VCC 5V, GND) |
+| ~~34~~ | sensor de presença PIR: **código comentado**, não ligar |
 | **36** | contacto da porta: micro-interruptor COM → 36, NO → GND |
-| **35** | OUT do 2.º sensor de presença (visitantes): abre a maquete sozinha |
+| ~~35~~ | 2.º sensor de presença: **código comentado**, não ligar |
 | **6, 7, 8, 9** | LEDs da torre, de baixo para cima (cada um com 220 Ω ao GND) |
 | **10** | LED da estrela (220 Ω ao GND) |
 | **D19 (RX1)** | opcional: outra placa a enviar `ESTADO:`/`MSG:` |
@@ -51,8 +50,8 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 - Cartões já autorizados no programa (`CARTOES_FIXOS`): **0010511316** e **0010512820**. Outros: `APRENDER` ou `ADD:`.
 - O motor abre a maquete ao aproximar um **cartão gravado** (autorizado) do leitor. Cartões não gravados não abrem nada (`QUALQUER_CARTAO_ABRE_MAQUETE = false`; pôr `true` para qualquer cartão abrir a maquete).
-- Também abre quando o **sensor de presença** vê alguém: o PIR da porta (D34, `PRESENCA_ABRE_MAQUETE`) ou o PIR dos visitantes (D35, `USAR_PIR_MAQUETE`). Os PIR só começam a contar **30 s** depois de ligar o Mega.
-- Depois de abrir, fecha sozinha **5 s** depois (e 5 s sem movimento no PIR) (`FECHO_AUTOMATICO`, `FECHO_AUTO_MS`).
+- O código do **sensor de aproximação (PIR)** está comentado no programa (não faz nada).
+- A maquete **não fecha sozinha**: fecha com o cartão, o botão D22 ou o comando `FECHAR`.
 - Se aparecer alguém enquanto fecha, volta a abrir.
 
 ### Abertura: voltas, mm e velocidade
@@ -109,10 +108,9 @@ Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,6
 
 ### Porta do DC
 
-- O cartão autorizado e o sensor de presença **só abrem a maquete**: a fechadura fica trancada (`CARTAO_ABRE_PORTA = false`, `PRESENCA_ABRE = false`).
+- O cartão autorizado **só abre/fecha a maquete**: a fechadura fica trancada (`CARTAO_ABRE_PORTA = false`).
   Para abrirem também a porta (durante 5 s, `TEMPO_PORTA_MS`), pôr estas opções a `true`.
 - A porta abre pelo botão de saída (D46) e pelo comando `ABRIR1`.
-  Se ainda não houver PIR ligado, pôr `USAR_PRESENCA = false` (um pino solto abre a porta sozinho).
 - A fechadura de 12 V tem fonte própria e liga aos contactos COM/NO do relé.
 - **Contacto da porta** (micro-interruptor): montado de forma a ficar carregado com a porta fechada.
   - porta aberta sem cartão → `ALARME:DC:PORTA FORCADA` e "Porta forcada!" no LCD;
@@ -154,15 +152,13 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 `USAR_MOTOR2 = false` (por defeito): só o motor 1 (IN1..IN4 → D38..D41) recebe pulsos. Quando ligar o 2.º motor, pôr `true`.
 
 ### Botões não respondem? (diagnóstico)
-- Cada toque aparece no Monitor Série como `BOTAO D22`, `BOTAO D32`, … Se não aparecer nada, o problema é a ligação.
+- Cada toque aparece no Monitor Série como `BOTAO D22`, `BOTAO D46`, … Se não aparecer nada, o problema é a ligação.
 - Comando `ENTRADAS`: mostra se cada botão está `solto` ou `carregado`. Se estiver `carregado` sem lhe tocar, o botão está mal posto (ao arrancar aparece `AVISO: botao Dxx esta sempre carregado`).
 - Botão de 4 pernas na breadboard: tem de **atravessar a calha do meio** (2 pernas de cada lado). Se ficar todo de um lado, as pernas ficam em curto na mesma fila: rodar 90°.
 - Uma perna do botão → pino do Mega; a perna do lado oposto (na diagonal) → linha azul (−) ligada ao **GND do Mega**.
-- D22: abre; outro toque fecha a maquete **e tranca a porta do DC** (também a meio do movimento). Sem toque, a maquete fecha sozinha 10 s depois de abrir e a fechadura tranca sozinha 10 s depois de abrir.
-- Fecho automático: **10 s depois de acabar de abrir**. Com 12 cm a abertura demora ~3 min 30 s; para testar use `ABERTURA:5` (~9 s).
-- PIR (D34/D35) e contacto da porta (D36) estão desligados no programa (`USAR_PRESENCA`, `USAR_PIR_MAQUETE`, `USAR_CONTACTO = false`): pinos soltos davam sinais falsos que reabriam a maquete. Pôr `true` quando estiverem ligados.
+- PIR (D34/D35): código comentado. Contacto da porta (D36): `USAR_CONTACTO = false`.
 
-### Fechar com o cartão
-- Com a maquete fechada, o cartão autorizado **abre**. Com a maquete aberta (ou a meio da abertura), o mesmo cartão **fecha** e tranca a porta (`CARTAO_FECHA = true`). Os botões continuam a funcionar.
-- Ao fechar (cartão, botão ou automático), a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
+### Cartão e botão D22 (fazem a mesma coisa)
+- Maquete fechada (ou parada): o cartão autorizado ou o D22 **abre**. Maquete aberta (ou a meio da abertura): o cartão ou o D22 **fecha** e tranca a porta. O botão D32 e o fecho automático foram removidos.
+- Ao fechar, a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
 - O leitor ignora o mesmo cartão durante 3 s (para não abrir e fechar de seguida).
