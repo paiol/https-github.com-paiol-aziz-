@@ -64,7 +64,7 @@
      Abre sozinha (motor a funcionar) ao aproximar um cartao
      gravado (autorizado) do leitor ou quando um sensor de presenca ve alguem: o PIR da
      porta (D34) ou o PIR dos visitantes (D35).
-     Fecha sozinha FECHO_AUTO_MS (30 s) depois de deixar de haver
+     Fecha sozinha FECHO_AUTO_MS (5 s) depois de abrir e de deixar de haver
      movimento. Se aparecer alguem a fechar, volta a abrir.
 
    TORRE (ARVORE DE NATAL)
@@ -162,7 +162,7 @@ const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe
 const bool     USAR_PIR_MAQUETE   = true;     // 2.o PIR, virado para os visitantes
 const uint8_t  PIN_PIR_MAQUETE    = 35;
 const bool     FECHO_AUTOMATICO   = true;
-const unsigned long FECHO_AUTO_MS = 30000UL;  // fecha 30 s depois do ultimo movimento
+const unsigned long FECHO_AUTO_MS = 5000UL;   // aberta: fecha 5 s depois (e 5 s sem movimento)
 // torre (arvore de Natal)
 const uint8_t  PIN_TORRE[4] = {6, 7, 8, 9};   // LEDs da arvore (PWM), de baixo para cima
 const uint8_t  PIN_ESTRELA  = 10;             // LED da estrela (PWM)

@@ -51,7 +51,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 - Cartões já autorizados no programa (`CARTOES_FIXOS`): **0010511316** e **0010512820**. Outros: `APRENDER` ou `ADD:`.
 - O motor abre a maquete ao aproximar um **cartão gravado** (autorizado) do leitor. Cartões não gravados não abrem nada (`QUALQUER_CARTAO_ABRE_MAQUETE = false`; pôr `true` para qualquer cartão abrir a maquete).
 - Também abre quando o **sensor de presença** vê alguém: o PIR da porta (D34, `PRESENCA_ABRE_MAQUETE`) ou o PIR dos visitantes (D35, `USAR_PIR_MAQUETE`). Os PIR só começam a contar **30 s** depois de ligar o Mega.
-- Fecha sozinha **30 s** depois do último movimento (`FECHO_AUTOMATICO`, `FECHO_AUTO_MS`).
+- Depois de abrir, fecha sozinha **5 s** depois (e 5 s sem movimento no PIR) (`FECHO_AUTOMATICO`, `FECHO_AUTO_MS`).
 - Se aparecer alguém enquanto fecha, volta a abrir.
 
 ### Abertura: voltas, mm e velocidade
