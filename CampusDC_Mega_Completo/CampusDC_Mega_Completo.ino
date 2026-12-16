@@ -34,7 +34,9 @@
        D22 maquete: 1 toque abre, outro fecha (tambem a meio do movimento)
                    e ao fechar tranca a porta do DC (igual ao cartao).
        D46 saida : abre a porta do DC por dentro
-       D47 parar : para os motores da maquete (toque no D22 continua)
+       D47 parar : corta logo os pulsos do motor (bobinas desligadas) e
+                   apaga as luzes; funciona sempre (toque no D22 ou o
+                   cartao voltam a mexer a maquete)
        D48 msg   : passa logo para a mensagem seguinte no LCD
      LED do Mega (D13) = maquete aberta.
      LUZES LED (fio de cobre, caixa de 2 pilhas AA): acendem quando a
@@ -382,7 +384,9 @@ const uint8_t MAGIC_CAL = 0x76;   // mudou: valores antigos sao ignorados
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
 void definirAlvo(long a) { noInterrupts(); alvoMotor = a; interrupts(); }
-void pararMotor() { noInterrupts(); alvoMotor = posMotor; interrupts(); }
+void bobinas(bool ligar);
+// para o motor: sem mais pulsos e bobinas logo desligadas
+void pararMotor() { noInterrupts(); alvoMotor = posMotor; bobinas(false); interrupts(); }
 bool motorParado() { noInterrupts(); bool p = (posMotor == alvoMotor); interrupts(); return p; }
 
 float passosPorMm() { return PASSOS_POR_VOLTA / mmPorVolta; }
@@ -526,8 +530,10 @@ void luzes(bool ligar) {
 // Apagam sempre que o motor esta parado na posicao fechada (0 mm),
 // seja qual for o caminho (cartao, D22, FECHAR, PARAR, ZERO...).
 int8_t luzesManual = -1;                       // LUZES:1 / LUZES:0 (teste) ate ao proximo movimento
+bool   paragem = false;                        // botao PARAR (D47): luzes apagadas ate abrir/fechar outra vez
 void atualizarLuzes() {
   bool aberta = (posAtual() != 0) || !motorParado();
+  if (paragem) aberta = false;
   luzes(luzesManual >= 0 ? (luzesManual == 1) : aberta);
 }
 
@@ -543,6 +549,7 @@ void mudarEstado(uint8_t e) {
   if (e == ERRO || e == PARADO) pararMotor();  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
   luzesManual = -1;                            // luzes voltam a seguir a maquete
+  if (e == ABRINDO || e == FECHANDO) paragem = false;   // novo movimento: luzes voltam
   atualizarLuzes();                            // acesas desde que comeca a abrir ate fechar
   const char* txt = nullptr;
   switch (e) {
@@ -555,6 +562,17 @@ void mudarEstado(uint8_t e) {
   }
   if (txt) { Serial.println(txt); processar(txt); }
   else Serial.println(F("Maquete fechada"));
+}
+
+// botao PARAR (D47) e comando PARAR: deixa de mandar pulsos ao driver do
+// motor (bobinas desligadas) e apaga as luzes (saidas D31/D33 a 0).
+// Funciona sempre: a abrir, a fechar ou com a maquete parada/aberta.
+// D22 ou o cartao voltam a mexer a maquete (e as luzes voltam a acender).
+void pararTudo() {
+  paragem = true;
+  if (estado == ABRINDO || estado == FECHANDO) mudarEstado(PARADO);
+  else { pararMotor(); atualizarLuzes(); }
+  Serial.println(F("PARAR: motor sem pulsos e luzes apagadas"));
 }
 
 // ---------------- botoes ----------------
@@ -599,7 +617,7 @@ bool botaoCarregado(uint8_t i) {
 void lerBotao() {
   if (botaoCarregado(0)) alternarMaquete("botao D22");   // igual ao cartao
   if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
-  if (botaoCarregado(2) && (estado == ABRINDO || estado == FECHANDO)) mudarEstado(PARADO);
+  if (botaoCarregado(2)) pararTudo();        // D47: para motor e luzes (sempre)
   if (botaoCarregado(3)) mensagemSeguinte();  // LCD
 }
 
@@ -1111,7 +1129,7 @@ void processar(const char* m) {
   else if (!strcmp(m, "ABRIR"))  mudarEstado(ABRINDO);
   else if (!strcmp(m, "FECHAR")) mudarEstado(FECHANDO);
   else if (!strcmp(m, "ERRO"))   mudarEstado(ERRO);
-  else if (!strcmp(m, "PARAR")) { if (estado == ABRINDO || estado == FECHANDO) mudarEstado(PARADO); }
+  else if (!strcmp(m, "PARAR")) pararTudo();
   else if (!strcmp(m, "LIMPAR")) {
     numTab = 0; guardarTab();
     if (msgAtual >= totalMsg()) msgAtual = 0;

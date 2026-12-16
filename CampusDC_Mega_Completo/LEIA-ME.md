@@ -29,7 +29,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
 | **D22** | botão abrir maquete: abre / fecha (o outro lado ao GND) |
 | **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
-| **D47** | botão parar: para os motores da maquete (ao GND) |
+| **D47** | botão parar: corta logo os pulsos do motor e apaga as luzes (ao GND) |
 | **D48** | botão mensagem seguinte no LCD (ao GND) |
 | **D24** | fim de curso, opcional (ao GND) — ativar `USAR_FIM_DE_CURSO` |
 | **GND** | preto do leitor **e** −V da fonte de 12 V (GND comum) |
@@ -104,7 +104,7 @@ Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,6
 - A distância de abertura define-se em voltas ou em mm, e a velocidade com `INTERVALO_MIN_US` (ver acima).
 - Se uma folha rodar ao contrário, trocar `INVERTER_M1` ou `INVERTER_M2`.
 - O fim de curso (D24), se ativado, para os motores e mostra ALARME.
-- O botão **parar** (D47) ou o comando `PARAR` param a maquete a meio; um toque no botão abrir maquete (D22) volta a abrir.
+- O botão **parar** (D47) ou o comando `PARAR` funcionam **sempre**: deixam de mandar pulsos ao driver do motor (bobinas desligadas) e apagam as luzes (D31/D33 a 0). Um toque no D22 ou o cartão voltam a mexer a maquete e as luzes voltam a acender.
 
 ### Porta do DC
 
@@ -170,6 +170,6 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
   - lado da caixa (− das pilhas) → GND do Mega (− da placa);
   - lado das luzes → saída da ULN2003A (OUT1 para as luzes 1, OUT2 para as luzes 2), nos pinos do conector branco (o pino do fio vermelho é o +, não usar).
 - A ULN2003A liga a saída ao GND quando o pino está HIGH (`LUZES_LIGADO = HIGH`). Os LEDs A e B da placa acendem ao mesmo tempo que as luzes.
-- As luzes seguem a **posição real do motor**: apagam sempre que o motor está parado na posição fechada (0 mm), seja qual for a forma de fechar. Se a maquete for parada a meio (D47), ficam acesas porque a maquete ainda está aberta.
+- As luzes seguem a **posição real do motor**: apagam sempre que o motor está parado na posição fechada (0 mm), seja qual for a forma de fechar. O botão **D47** apaga-as logo, mesmo com a maquete aberta.
 - Teste pelo Monitor Série: `LUZES:1` acende, `LUZES:0` apaga (até ao próximo movimento). `ENTRADAS` mostra `Luzes: D31=… D33=…`.
 - Se o Monitor Série disser `LUZES:APAGADAS` e `ENTRADAS` mostrar `D31=0 D33=0` mas as luzes continuarem acesas, o problema é da ligação: os LEDs A e B da placa devem estar apagados; confirmar que o fio negativo das luzes foi mesmo cortado e que só passa pela saída OUT1/OUT2.
