@@ -38,7 +38,8 @@
        D48 msg   : passa logo para a mensagem seguinte no LCD
      LED do Mega (D13) = maquete aberta.
      LUZES LED (fio de cobre, caixa de 2 pilhas AA): acendem quando a
-     maquete comeca a abrir e apagam quando acaba de fechar.
+     maquete comeca a abrir e apagam quando acaba de fechar
+     (apagam sempre que o motor esta parado na posicao 0 mm).
        Placa ULN2003A (a placa dos motores, sem motor):
          IN1 -> D31 (luzes 1), IN2 -> D33 (luzes 2)
          + -> 5V do Mega, - -> GND do Mega
@@ -521,6 +522,15 @@ void luzes(bool ligar) {
   if (ant != (int8_t)ligar) { Serial.println(ligar ? F("LUZES:ACESAS") : F("LUZES:APAGADAS")); ant = ligar; }
 }
 
+// chamado sempre no loop: as luzes seguem a posicao REAL do motor.
+// Apagam sempre que o motor esta parado na posicao fechada (0 mm),
+// seja qual for o caminho (cartao, D22, FECHAR, PARAR, ZERO...).
+int8_t luzesManual = -1;                       // LUZES:1 / LUZES:0 (teste) ate ao proximo movimento
+void atualizarLuzes() {
+  bool aberta = (posAtual() != 0) || !motorParado();
+  luzes(luzesManual >= 0 ? (luzesManual == 1) : aberta);
+}
+
 void mudarEstado(uint8_t e) {
   estado = e;
   tEstado = millis();
@@ -532,7 +542,8 @@ void mudarEstado(uint8_t e) {
   }
   if (e == ERRO || e == PARADO) pararMotor();  // para os motores
   digitalWrite(PIN_LED_ABERTO, (e == ABERTO) ? HIGH : LOW);
-  luzes(e != FECHADO);                         // acesas desde que comeca a abrir ate fechar
+  luzesManual = -1;                            // luzes voltam a seguir a maquete
+  atualizarLuzes();                            // acesas desde que comeca a abrir ate fechar
   const char* txt = nullptr;
   switch (e) {
     case ABRINDO:  txt = "ESTADO:ABRINDO";  break;
@@ -944,9 +955,11 @@ void tratarAcesso() {
     uint32_t c = descodificar(d, n);
     if (!c) {
       Serial.print(F("Leitura com erro (")); Serial.print(n); Serial.println(F(" bits) - passe outra vez"));
-    } else if (c != ultimo || agora - tUltimo > 3000UL) {   // ignora repeticoes
+    } else if (c != ultimo || agora - tUltimo > 2000UL) {   // ignora repeticoes
       ultimo = c; tUltimo = agora;
       cartaoLido(c);
+    } else {
+      tUltimo = agora;      // cartao ainda encostado ao leitor: nao conta outra vez
     }
   }
 
@@ -1042,13 +1055,13 @@ bool comandoAcesso(const char* m) {
     definirAlvo(posAtual() + lround(atof(m + 6) * passosPorMm()));
     Serial.println(F("OK, a mover"));
   }
-  else if (!strcmp(m, "LUZES:1")) luzes(true);    // teste das luzes
-  else if (!strcmp(m, "LUZES:0")) luzes(false);
+  else if (!strcmp(m, "LUZES:1")) { luzesManual = 1; atualizarLuzes(); }   // teste das luzes
+  else if (!strcmp(m, "LUZES:0")) { luzesManual = 0; atualizarLuzes(); }
   else if (!strcmp(m, "ZERO")) {              // posicao atual = fechada
     noInterrupts(); posMotor = alvoMotor = 0; interrupts();
     estado = FECHADO;
     digitalWrite(PIN_LED_ABERTO, LOW);
-    luzes(false);
+    luzesManual = -1; atualizarLuzes();
     Serial.println(F("OK, posicao atual = fechada"));
   }
   else if (!strcmp(m, "ENTRADAS")) {          // diagnostico: estado de botoes e sensores
@@ -1060,6 +1073,9 @@ bool comandoAcesso(const char* m) {
     Serial.print(F("PIR: comentado (desligado)"));
     if (USAR_CONTACTO) { Serial.print(F("  contacto D36=")); Serial.println(digitalRead(PIN_CONTACTO)); }
     else Serial.println(F("  contacto da porta: desligado"));
+    Serial.print(F("Luzes: D31=")); Serial.print(digitalRead(PIN_LUZES));
+    Serial.print(F(" D33=")); Serial.print(digitalRead(PIN_LUZES2));
+    Serial.println(digitalRead(PIN_LUZES) == LUZES_LIGADO ? F(" (acesas)") : F(" (apagadas)"));
     Serial.print(F("Estado da maquete: ")); Serial.print(estado);
     Serial.print(F(" (0 fechada, 1 a abrir, 2 aberta, 3 a fechar, 4 erro, 5 parada), posicao "));
     Serial.print(posAtual() / passosPorMm(), 1); Serial.println(F(" mm"));
@@ -1168,6 +1184,7 @@ void loop() {
   tratarAcesso();
   // tratarAutomatico();                     // PIR comentado; a maquete nao fecha sozinha
   atualizarTorre();
+  atualizarLuzes();                         // luzes seguem a posicao do motor
 
   // fim do movimento (os passos sao dados pela interrupcao do temporizador 5)
   if ((estado == ABRINDO || estado == FECHANDO) && motorParado())
