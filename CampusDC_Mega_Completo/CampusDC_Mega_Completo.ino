@@ -61,10 +61,10 @@
          PUL+ -> D38   PUL- -> GND do Mega
          DIR+ -> D39   DIR- -> GND do Mega
          ENA+ -> D40   ENA- -> GND do Mega
-         ENA ACIONADO (D40 = HIGH) = driver ligado: o D40 vai a HIGH
-         antes do 1.o impulso e fica HIGH durante todo o movimento.
-         Parado e no botao D47: D40 = LOW (motor sem corrente).
-         (Se um dia o driver funcionar ao contrario: ENA_LIGADO = LOW.)
+         ENA: este TB6600 so trabalha com o ENA a 0 V. O D40 vai a GND
+         (0 V) antes do 1.o impulso e fica a 0 V durante todo o
+         movimento. Parado e no botao D47: D40 = 5 V (motor solto,
+         sem corrente). (ENA_LIGADO = LOW; HIGH para o contrario.)
        Impulsos largos (PULSO_US = 50 us), arranque lento (5000 us)
        e 20 ms com o driver ligado antes do 1.o impulso.
        Potencia: VCC -> +12 V da fonte, GND -> - da fonte.
@@ -229,7 +229,7 @@ const uint8_t  DRIVER = DRIVER_TB6600;        // TB6600 (o atual) / placas ULN20
 const bool     PASSO_DIR = (DRIVER != DRIVER_ULN2003);   // driver com STEP/DIR/EN (A4988, TB6600)
 const uint16_t MICROPASSOS = 8;               // TB6600: micropasso dos DIP (1, 2, 4, 8, 16, 32)
 const uint8_t  PULSO_US    = 50;              // largura do impulso PUL (TB6600 >= 2,5 us; 50 us = bem largo)
-const uint8_t  ENA_LIGADO  = HIGH;            // D40 HIGH = ENA acionado = driver ligado (LOW = motor sem corrente)
+const uint8_t  ENA_LIGADO  = LOW;             // D40 = GND (0 V) enquanto o motor trabalha; parado = 5 V (motor solto)
 const uint8_t  ALIM_5V = 0, ALIM_12V_RESISTENCIA = 1;
 const uint8_t  ALIMENTACAO = ALIM_12V_RESISTENCIA;  // ULN2003: 12 V com resistencia (mais rapido) / 5 V
 const uint8_t  MOTOR_28BYJ = 0, MOTOR_NEMA17 = 1;
@@ -1143,7 +1143,7 @@ bool comandoAcesso(const char* m) {
     Serial.print(F("Motor: PUL D38=")); Serial.print(digitalRead(PIN_M1[0]));
     Serial.print(F(" DIR D39=")); Serial.print(digitalRead(PIN_M1[1]));
     Serial.print(F(" ENA D40=")); Serial.print(digitalRead(PIN_M1[2]));
-    Serial.println(bobinasLigadas ? F(" (ENA 5 V: motor a trabalhar)") : F(" (ENA 0 V: motor parado)"));
+    Serial.println(bobinasLigadas ? F(" (ENA 0 V: motor a trabalhar)") : F(" (ENA 5 V: motor parado)"));
     Serial.print(F("Estado da maquete: ")); Serial.print(estado);
     Serial.print(F(" (0 fechada, 1 a abrir, 2 aberta, 3 a fechar, 4 erro, 5 parada), posicao "));
     Serial.print(posAtual() / passosPorMm(), 1); Serial.println(F(" mm"));

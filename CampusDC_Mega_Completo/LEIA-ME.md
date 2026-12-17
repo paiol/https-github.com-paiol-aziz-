@@ -104,8 +104,8 @@ Interruptores DIP do TB6600 (confirmar com a tabela impressa no driver):
 - Impulsos PUL largos (`PULSO_US = 50` µs), arranque lento (5000 µs ≈ 7,5 rpm) e o driver fica 20 ms ligado antes do 1.º impulso.
 - Velocidade por defeito `VEL:400` ≈ 94 rpm: **30 cm com o varão M8 em ~2 min 35 s**. `VEL:300` mais rápido (~2 min); se zumbir sem rodar ou perder passos, `VEL:800` (~5 min) ou mais.
 - **Motor zumbe mas não roda:** quase sempre os pares de fios do motor estão trocados. Com o driver desligado, medir com o multímetro: os 2 fios de uma bobina dão ~2 Ω (esses vão a A+/A−), os outros 2 a B+/B−. Testar também com o motor solto do varão.
-- **ENA acionado:** `ENA_LIGADO = HIGH` — o D40 vai a HIGH antes do 1.º impulso e fica HIGH durante todo o movimento (driver ligado). Se o motor não arrancar, confirmar os interruptores de corrente (1,5 A) e os pares de fios do motor (preto/verde, vermelho/azul).
-- Com o motor parado e no botão **D47** o D40 fica LOW: o driver deixa de dar corrente (não aquece) e não recebe pulsos.
+- **ENA a GND enquanto trabalha:** `ENA_LIGADO = LOW` — este TB6600 só trabalha com o ENA a 0 V. O D40 vai a 0 V antes do 1.º impulso e fica a 0 V durante todo o movimento. Se o motor não arrancar, confirmar os interruptores de corrente (1,5 A) e os pares de fios do motor (preto/verde, vermelho/azul).
+- Com o motor parado e no botão **D47** o D40 fica a 5 V: o driver deixa de dar corrente (não aquece) e não recebe pulsos.
 - Se rodar ao contrário (abre quando devia fechar): trocar `INVERTER_M1`, ou trocar os fios A+ e A− no driver (com o driver **desligado**).
 - Nunca ligar/desligar os fios do motor com o driver ligado.
 - A calibração antiga (VEL:1500 do 28BYJ-48) é ignorada nesta versão; os valores por defeito voltam a valer.

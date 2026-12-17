@@ -8,14 +8,14 @@
   Monitor serie a 9600. A cada ciclo:
     luzes acendem, motor da 1 volta para um lado, luzes apagam,
     motor da 1 volta para o outro lado.
-    ENA (D40) = 5 V so durante cada volta; nas pausas fica a 0 V.
+    ENA (D40) = 0 V (GND) durante cada volta; nas pausas fica a 5 V.
   Comandos no monitor serie (escrever a letra e Enter):
     e  -> troca o nivel do ENA (LOW / HIGH)
     l  -> mais lento     r -> mais rapido
 */
 const uint8_t PUL = 38, DIR = 39, ENA = 40, LUZ1 = 31, LUZ2 = 33;
 const long PULSOS_VOLTA = 1600;     // 1/8 de passo nos DIP (S1 OFF, S2 ON, S3 OFF)
-uint8_t  enaNivel = HIGH;           // ENA acionado: D40 HIGH = driver ligado
+uint8_t  enaNivel = LOW;            // D40 a GND (0 V) = driver ligado; 5 V = motor parado
 unsigned int intervalo = 740;       // us entre impulsos (740 = ~50 rpm, o dobro de 1500)
 
 void lerSerie() {
