@@ -8,6 +8,7 @@
   Monitor serie a 9600. A cada ciclo:
     luzes acendem, motor da 1 volta para um lado, luzes apagam,
     motor da 1 volta para o outro lado.
+    ENA (D40) = 5 V so durante cada volta; nas pausas fica a 0 V.
   Comandos no monitor serie (escrever a letra e Enter):
     e  -> troca o nivel do ENA (LOW / HIGH)
     l  -> mais lento     r -> mais rapido
@@ -20,27 +21,31 @@ unsigned int intervalo = 740;       // us entre impulsos (740 = ~50 rpm, o dobro
 void lerSerie() {
   while (Serial.available()) {
     char c = Serial.read();
-    if (c == 'e') { enaNivel = !enaNivel; digitalWrite(ENA, enaNivel);
+    if (c == 'e') { enaNivel = !enaNivel; digitalWrite(ENA, !enaNivel);
                     Serial.print(F("ENA agora = ")); Serial.println(enaNivel ? F("HIGH") : F("LOW")); }
     if (c == 'l' && intervalo < 10000) { intervalo += 500; Serial.print(F("intervalo us = ")); Serial.println(intervalo); }
     if (c == 'r' && intervalo > 200)   { intervalo -= 100; Serial.print(F("intervalo us = ")); Serial.println(intervalo); }
   }
 }
 
+// ENA so fica acionado enquanto o motor da a volta; parado = ENA desligado
 void volta(bool sentido) {
+  digitalWrite(ENA, enaNivel);       // liga o driver
+  delay(20);                         // espera o driver ficar pronto
   digitalWrite(DIR, sentido);
   delayMicroseconds(50);
   for (long i = 0; i < PULSOS_VOLTA; i++) {
     digitalWrite(PUL, HIGH); delayMicroseconds(20);
     digitalWrite(PUL, LOW);  delayMicroseconds(intervalo);
   }
+  digitalWrite(ENA, !enaNivel);      // acabou: ENA desligado (0 V), sem pulsos
 }
 
 void setup() {
   Serial.begin(9600);
   pinMode(PUL, OUTPUT); pinMode(DIR, OUTPUT); pinMode(ENA, OUTPUT);
   pinMode(LUZ1, OUTPUT); pinMode(LUZ2, OUTPUT);
-  digitalWrite(ENA, enaNivel);
+  digitalWrite(ENA, !enaNivel);      // parado: ENA desligado
   Serial.println(F("TESTE TB6600 + LUZES (Campus DC Natal)"));
   Serial.println(F("PUL D38, DIR D39, ENA D40, luzes D31/D33. Comandos: e, l, r"));
 }
