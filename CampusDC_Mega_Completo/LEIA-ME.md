@@ -209,3 +209,10 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - As luzes seguem a **posição real do motor**: apagam sempre que o motor está parado na posição fechada (0 mm), seja qual for a forma de fechar. O botão **D47** apaga-as logo, mesmo com a maquete aberta.
 - Teste pelo Monitor Série: `LUZES:1` acende, `LUZES:0` apaga (até ao próximo movimento). `ENTRADAS` mostra `Luzes: D31=… D33=…`.
 - Se o Monitor Série disser `LUZES:APAGADAS` e `ENTRADAS` mostrar `D31=0 D33=0` mas as luzes continuarem acesas, o problema é da ligação: os LEDs A e B da placa devem estar apagados; confirmar que o fio negativo das luzes foi mesmo cortado e que só passa pela saída OUT1/OUT2.
+
+## Cartão / botão D22 a meio do movimento
+
+- A abrir → um toque (cartão ou D22) **inverte e passa a fechar**.
+- A fechar → um toque **inverte e passa a abrir**.
+- O motor trava suavemente (cerca de 1 volta = 1,25 mm) antes de inverter, para não perder passos.
+- Qualquer cartão serve para abrir/fechar a maquete (`QUALQUER_CARTAO_ABRE_MAQUETE = true`); a fechadura da porta continua a abrir só com cartão autorizado. Para aceitar só os cartões gravados: `false`.

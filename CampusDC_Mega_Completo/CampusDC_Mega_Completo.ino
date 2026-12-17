@@ -136,6 +136,10 @@
    ----------------------------------------------------------
      Maquete fechada (ou parada): abre.
      Maquete aberta ou a abrir: fecha e tranca a porta do DC.
+     A meio do movimento inverte logo: a abrir -> passa a fechar,
+     a fechar -> passa a abrir (trava suave ~1 volta e inverte).
+     Qualquer cartao serve para a maquete (QUALQUER_CARTAO_ABRE_MAQUETE);
+     a fechadura da porta so abre com cartao autorizado.
      Ao fechar recua sempre exatamente o que avancou.
      A maquete NAO fecha sozinha (so com cartao, D22 ou FECHAR).
      O codigo do sensor de aproximacao (PIR D34/D35) esta comentado
@@ -268,7 +272,7 @@ const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 10000;   // limites do comand
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // cartao: abre / fecha a maquete (igual ao botao D22)
-const bool     QUALQUER_CARTAO_ABRE_MAQUETE = false; // true: qualquer cartao abre/fecha (false: so os gravados)
+const bool     QUALQUER_CARTAO_ABRE_MAQUETE = true;  // true: qualquer cartao abre/fecha (false: so os gravados)
                                                      // (a fechadura do DC so abre com cartao autorizado)
 // ---- SENSOR DE APROXIMACAO (PIR) - codigo comentado ----
 // const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
@@ -529,32 +533,39 @@ void iniciarTemporizador() {
   interrupts();
 }
 
-// interrupcao: da um passo e marca a hora do passo seguinte
+// interrupcao: da um passo e marca a hora do passo seguinte.
+// Se o alvo mudar de sentido a meio (cartao / D22 a meio do movimento),
+// o motor trava suavemente, inverte e segue para o novo alvo.
+volatile uint16_t nRampa = 0;   // velocidade atual: passos dentro da rampa (0 = arranque)
+volatile int8_t   dirAtual = 0; // sentido em que o motor esta a andar (0 = parado)
 ISR(TIMER5_COMPA_vect) {
-  static long alvoAnt = 0, posInicio = 0;
-  if (posMotor == alvoMotor) {
+  long falta = alvoMotor - posMotor;
+  if (falta == 0) {
     if (bobinasLigadas) bobinas(false);   // parado: bobinas desligadas (nao aquece)
-    alvoAnt = alvoMotor; posInicio = posMotor;
+    nRampa = 0; dirAtual = 0;
     OCR5A = 1999;                         // volta a ver daqui a 1 ms
     return;
   }
-  if (alvoMotor != alvoAnt) { alvoAnt = alvoMotor; posInicio = posMotor; }
   if (PASSO_DIR && !bobinasLigadas) {    // liga o driver e espera 20 ms antes do 1.o impulso
     bobinas(true);
+    nRampa = 0; dirAtual = 0;
     OCR5A = 39999;
     return;
   }
-  int8_t dir = (alvoMotor > posMotor) ? 1 : -1;
-  posMotor += dir;
-  darPasso(dir);
-  // rampa: velocidade sobe em linha reta no inicio e desce no fim
-  long feitos = labs(posMotor - posInicio), faltam = labs(alvoMotor - posMotor);
-  unsigned long n = min(feitos, faltam);
+  int8_t dirAlvo = (falta > 0) ? 1 : -1;
+  if (dirAtual == 0 || nRampa == 0) dirAtual = dirAlvo;   // parado/devagar: pode inverter ja
+  posMotor += dirAtual;
+  darPasso(dirAtual);
+  // rampa: acelera ate a velocidade maxima, trava antes do alvo e
+  // trava tambem quando o alvo passou para o outro lado (depois inverte)
+  long faltam = (alvoMotor - posMotor) * dirAtual;      // < 0: alvo ficou para tras
+  if (dirAtual != dirAlvo || faltam <= (long)nRampa) { if (nRampa > 0) nRampa--; }
+  else if (nRampa < (uint16_t)RAMPA_PASSOS) nRampa++;
   const unsigned long v0 = 1000000UL / INTERVALO_INICIO_US;
   uint16_t im = intervaloMin;
-  if (im < INTERVALO_INICIO_US && n < (unsigned long)RAMPA_PASSOS) {
+  if (im < INTERVALO_INICIO_US && nRampa < (uint16_t)RAMPA_PASSOS) {
     unsigned long v1 = 1000000UL / im;
-    unsigned long v = v0 + (v1 - v0) * n / RAMPA_PASSOS;
+    unsigned long v = v0 + (v1 - v0) * nRampa / RAMPA_PASSOS;
     OCR5A = (uint16_t)(2000000UL / v) - 1;  // proximo passo daqui a 1/v segundos
   } else {
     OCR5A = im * 2 - 1;                     // velocidade maxima (sem contas)
