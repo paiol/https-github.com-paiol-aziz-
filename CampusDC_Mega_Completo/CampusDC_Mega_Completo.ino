@@ -187,7 +187,7 @@
      ABERTURA:120 / ROSCA:1.75   -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:1500                    -> velocidade maxima (us por passo;
+     VEL:200                     -> velocidade maxima (us por passo;
                                     menor = mais rapido, 100..3000)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
      LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
@@ -1090,7 +1090,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:1500 (100 = mais rapido .. 3000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:200 (100 = mais rapido .. 3000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
