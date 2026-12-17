@@ -419,7 +419,15 @@ bool motorParado() { noInterrupts(); bool p = (posMotor == alvoMotor); interrupt
 
 float passosPorMm() { return PASSOS_POR_VOLTA / mmPorVolta; }
 
-void calcularPassos() { passosAbrir = lround(aberturaMm * passosPorMm()); }
+// abertura sempre em VOLTAS EXATAS (inteiras) do motor: 30 cm / 1,25 = 240 voltas
+// = 240 x 1600 = 384000 impulsos; o motor acaba sempre na mesma posicao do eixo
+const bool VOLTAS_INTEIRAS = true;
+void calcularPassos() {
+  if (VOLTAS_INTEIRAS) {
+    long voltas = max(1L, lround(aberturaMm / mmPorVolta));
+    passosAbrir = lround(voltas * PASSOS_POR_VOLTA);
+  } else passosAbrir = lround(aberturaMm * passosPorMm());
+}
 
 void lerCal() {
   if (EEPROM.read(EE_CAL) == MAGIC_CAL) {
