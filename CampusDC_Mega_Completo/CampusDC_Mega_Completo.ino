@@ -197,7 +197,7 @@
      ABERTURA:150 / ROSCA:1.25   -> abertura em mm (max 150) / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:400                     -> velocidade maxima (us por passo;
+     VEL:800                     -> velocidade maxima (us por passo;
                                     menor = mais rapido, 100..10000)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
      LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
@@ -266,9 +266,9 @@ const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_T
 //   ULN2003 12 V + resist: 1500 us (passo inteiro) = ~20 rpm (pulsos mais lentos: tem forca para arrancar)
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
 //   A4988 12 V + NEMA 17 : 250 us = 300 rpm (12 cm com varao M10 em ~14 s)
-//   TB6600 12 V + NEMA 17 a 1/8: 400 us = ~94 rpm (15 cm com varao M8 em ~1 min 19 s)
-//     arranca a 5000 us (7,5 rpm, forca maxima); VEL:300 mais rapido (~1 min), VEL:800 mais forca (~2 min 35 s)
-const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 400UL
+//   TB6600 12 V + NEMA 17 a 1/8: 800 us = ~47 rpm (15 cm com varao M8 em ~2 min 35 s)
+//     arranca a 5000 us (7,5 rpm, forca maxima); VEL:400 mais rapido (~1 min 19 s), VEL:1200 mais devagar (~3 min 50 s)
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 800UL
                                         : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
 const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 1600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
@@ -415,7 +415,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x80;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x81;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -1078,7 +1078,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:120, ABERTURA:150, ROSCA:1.25, CARRETO:12, VEL:400, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
+  Serial.println(F("  VOLTAS:120, ABERTURA:150, ROSCA:1.25, CARRETO:12, VEL:800, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1142,7 +1142,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:400 (100 = mais rapido .. 10000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:800 (100 = mais rapido .. 10000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
