@@ -1132,6 +1132,10 @@ bool comandoAcesso(const char* m) {
     Serial.print(F("Luzes: D31=")); Serial.print(digitalRead(PIN_LUZES));
     Serial.print(F(" D33=")); Serial.print(digitalRead(PIN_LUZES2));
     Serial.println(digitalRead(PIN_LUZES) == LUZES_LIGADO ? F(" (acesas)") : F(" (apagadas)"));
+    Serial.print(F("Motor: PUL D38=")); Serial.print(digitalRead(PIN_M1[0]));
+    Serial.print(F(" DIR D39=")); Serial.print(digitalRead(PIN_M1[1]));
+    Serial.print(F(" ENA D40=")); Serial.print(digitalRead(PIN_M1[2]));
+    Serial.println(bobinasLigadas ? F(" (ENA 5 V: motor a trabalhar)") : F(" (ENA 0 V: motor parado)"));
     Serial.print(F("Estado da maquete: ")); Serial.print(estado);
     Serial.print(F(" (0 fechada, 1 a abrir, 2 aberta, 3 a fechar, 4 erro, 5 parada), posicao "));
     Serial.print(posAtual() / passosPorMm(), 1); Serial.println(F(" mm"));
