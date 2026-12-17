@@ -3,7 +3,7 @@
 Um só programa para o **Arduino Mega 2560**, que junta:
 
 - `CampusDC_LCD_Mega` — mensagens no LCD 1602, comandos do tablet, EEPROM;
-- abertura da maquete pelo corredor com **2 motores de passo 28BYJ-48** (um por metade), calibrada em mm, **automática** (cartão ou visitante) e com botões;
+- abertura da maquete pelo corredor com **1 motor de passo NEMA 17 (STEPPERONLINE 17HE15-1504S) e driver TB6600**, calibrada em mm, **automática** (cartão ou visitante) e com botões;
 - **LEDs na torre** (árvore de Natal + estrela);
 - painéis solares e unidades AC da maquete são só ilustrativos (sem ligações).
 - controlo de acesso da **porta do DC**: 1 leitor de cartões de 125 kHz com saída Wiegand (12 V), 1 relé da fechadura e 1 micro-interruptor como contacto da porta.
@@ -36,7 +36,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 | **20** | verde (D0) do leitor |
 | **21** | branco (D1) do leitor |
 | **26 / 28** | azul (LED) / amarelo (BEEP) do leitor — opcional, `USAR_SINAIS_LEITOR` |
-| **38, 39, 40, 41** | IN1..IN4 da placa ULN2003 do motor 1 |
+| **38, 39, 40** | TB6600: **PUL+ → 38, DIR+ → 39, ENA+ → 40**; PUL−, DIR−, ENA− → GND do Mega (41 não se usa) |
 | **42, 43, 44, 45** | IN1..IN4 da placa ULN2003 do motor 2 (só com `USAR_MOTOR2 = true`; por defeito está **1 motor só**) |
 | **30** | IN do módulo de relé da fechadura (VCC 5V, GND) |
 | ~~34~~ | sensor de presença PIR: **código comentado**, não ligar |
@@ -76,9 +76,42 @@ Por defeito cada metade abre **12 cm** (`ABERTURA_MM = 120`) = **68,6 voltas** d
 
 Os valores ficam na EEPROM. 1 volta = 4075,77 meios passos (28BYJ-48: 64 × 63,68). Varão M10: 1 volta = 1,75 mm.
 
-**Motor (etiqueta): 28BYJ-48 5VDC**, com as placas ULN2003 e a fonte de 12 V que já temos.
+### Motor atual: NEMA 17 17HE15-1504S + driver TB6600 (`DRIVER = DRIVER_TB6600`, por defeito)
 
-**Ligação a 12 V (modo por defeito, `ALIMENTACAO = ALIM_12V_RESISTENCIA`):**
+Motor: 1,8° (200 passos/volta), 1,5 A, 4 fios. Driver alimentado com a fonte de 12 V.
+
+| TB6600 | Liga a |
+|---|---|
+| **PUL+** | D38 |
+| **PUL−** | GND do Mega |
+| **DIR+** | D39 |
+| **DIR−** | GND do Mega |
+| **ENA+** | D40 |
+| **ENA−** | GND do Mega |
+| **A+ / A−** | fio **preto** / fio **verde** do motor |
+| **B+ / B−** | fio **vermelho** / fio **azul** do motor |
+| **VCC** | +12 V da fonte |
+| **GND** | − da fonte |
+
+Interruptores DIP do TB6600 (confirmar com a tabela impressa no driver):
+
+| | S1 | S2 | S3 | S4 | S5 | S6 |
+|---|---|---|---|---|---|---|
+| micropasso **1/8** (1600 pulsos/volta) | OFF | ON | OFF | | | |
+| corrente **1,5 A** (pico 1,7 A) | | | | ON | ON | OFF |
+
+- Se escolher outro micropasso nos DIP, mudar `MICROPASSOS` no programa (1, 2, 4, 8, 16 ou 32), senão a abertura sai errada.
+- Velocidade por defeito `VEL:200` ≈ 190 rpm: **12 cm com o varão M10 em ~23 s** (arranca e trava devagar). `VEL:150` ≈ 250 rpm (mais rápido); se o motor apitar sem rodar ou perder passos, `VEL:300` (125 rpm, mais força).
+- Com o motor parado e no botão **D47** o ENA fica HIGH: o driver deixa de dar corrente (não aquece) e não recebe pulsos. Se o ENA não estiver ligado, o motor fica sempre com corrente mas para na mesma.
+- Se rodar ao contrário (abre quando devia fechar): trocar `INVERTER_M1`, ou trocar os fios A+ e A− no driver (com o driver **desligado**).
+- Nunca ligar/desligar os fios do motor com o driver ligado.
+- A calibração antiga (VEL:1500 do 28BYJ-48) é ignorada nesta versão; os valores por defeito voltam a valer.
+
+### Modo antigo: 28BYJ-48 com placas ULN2003 (`DRIVER = DRIVER_ULN2003`)
+
+**Motor (etiqueta): 28BYJ-48 5VDC**, com as placas ULN2003 e a fonte de 12 V.
+
+**Ligação a 12 V (`ALIMENTACAO = ALIM_12V_RESISTENCIA`):**
 - **+12 V da fonte → resistência de potência → + da placa ULN2003** (uma resistência por placa); − da placa → − da fonte e GND do Mega.
 - **Resistência = 0,7 × resistência de uma bobina, 5 W.** Medir com o multímetro entre o fio vermelho e o laranja: 50 Ω → **33 Ω 5 W**; 25 Ω → **18 Ω 5 W**.
 - O motor anda em **passo inteiro** (2 bobinas sempre ligadas). A resistência deixa passar só a corrente normal do motor; os 12 V fazem a corrente subir mais depressa em cada passo → **mais velocidade sem aquecer**.

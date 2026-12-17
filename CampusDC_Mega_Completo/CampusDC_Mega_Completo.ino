@@ -54,6 +54,23 @@
        HIGH -> as luzes acendem. As pilhas continuam a alimentar.
      Fim de curso (opcional) entre D24 e GND: se atuar durante o
      movimento para os motores e mostra ALARME (USAR_FIM_DE_CURSO).
+     MOTOR NEMA 17 STEPPERONLINE 17HE15-1504S + DRIVER TB6600
+     (DRIVER = DRIVER_TB6600, MOTOR = MOTOR_NEMA17) - o atual:
+       Motor: 1,8 graus (200 passos/volta), 1,5 A, 4 fios.
+       Sinais (Mega -> TB6600, "catodo comum"):
+         PUL+ -> D38   PUL- -> GND do Mega
+         DIR+ -> D39   DIR- -> GND do Mega
+         ENA+ -> D40   ENA- -> GND do Mega
+         (ENA HIGH = motor solto/sem corrente; parado e no botao
+         D47 o motor fica sem corrente. Sem ENA ligado o motor fica
+         sempre com corrente, mas para na mesma sem pulsos.)
+       Potencia: VCC -> +12 V da fonte, GND -> - da fonte.
+       Motor: A+ preto, A- verde, B+ vermelho, B- azul.
+       Interruptores DIP (confirmar com a tabela do driver):
+         micropasso 1/8 (1600 pulsos/volta): S1 OFF, S2 ON, S3 OFF
+         corrente 1,5 A (pico 1,7 A):        S4 ON,  S5 ON, S6 OFF
+         Se mudar o micropasso, mudar MICROPASSOS no programa.
+       Nunca ligar/desligar os fios do motor com o driver ligado.
      MOTORES A 12 V COM AS PLACAS ULN2003 (DRIVER = DRIVER_ULN2003,
      ALIMENTACAO = ALIM_12V_RESISTENCIA) - o material que ja temos:
        motor 1: IN1..IN4 -> D38, D39, D40, D41
@@ -204,38 +221,44 @@ const uint8_t  PIN_LUZES     = 31;            // IN1 da placa ULN2003A: luzes 1
 const uint8_t  PIN_LUZES2    = 33;            // IN2 da placa ULN2003A: luzes 2
 const uint8_t  LUZES_LIGADO  = HIGH;          // ULN2003A liga com HIGH (rele: LOW)
 // ---- motores: escolher o driver e o motor ----
-const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1;
-const uint8_t  DRIVER = DRIVER_ULN2003;       // placas ULN2003 (as que temos) / A4988
+const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1, DRIVER_TB6600 = 2;
+const uint8_t  DRIVER = DRIVER_TB6600;        // TB6600 (o atual) / placas ULN2003 / A4988
+const bool     PASSO_DIR = (DRIVER != DRIVER_ULN2003);   // driver com STEP/DIR/EN (A4988, TB6600)
+const uint16_t MICROPASSOS = 8;               // TB6600: micropasso dos DIP (1, 2, 4, 8, 16, 32)
 const uint8_t  ALIM_5V = 0, ALIM_12V_RESISTENCIA = 1;
 const uint8_t  ALIMENTACAO = ALIM_12V_RESISTENCIA;  // ULN2003: 12 V com resistencia (mais rapido) / 5 V
 const uint8_t  MOTOR_28BYJ = 0, MOTOR_NEMA17 = 1;
-const uint8_t  MOTOR  = MOTOR_28BYJ;          // 28BYJ-48 (bipolar no A4988) ou NEMA 17
+const uint8_t  MOTOR  = MOTOR_NEMA17;         // NEMA 17 (17HE15-1504S) ou 28BYJ-48
 const bool     ULN_12V = (DRIVER == DRIVER_ULN2003 && ALIMENTACAO == ALIM_12V_RESISTENCIA);
-// pinos: A4988 -> {STEP, DIR, EN, -}; ULN2003 -> {IN1, IN2, IN3, IN4}
+// pinos: TB6600/A4988 -> {PUL/STEP, DIR, ENA/EN, -}; ULN2003 -> {IN1, IN2, IN3, IN4}
 const uint8_t  PIN_M1[4] = {38, 39, 40, 41};  // motor 1
 const uint8_t  PIN_M2[4] = {42, 43, 44, 45};  // motor 2
 const bool     USAR_MOTOR2 = false;           // so 1 motor ligado (D38..D41); true quando houver 2
 // 28BYJ-48: caixa 1:63,68 -> 2037,9 passos inteiros por volta do eixo; em meio passo 4075,77.
-// NEMA 17: 200 passos por volta; em 1/4 de passo 800.
+// NEMA 17: 200 passos por volta; em 1/4 de passo 800; TB6600 a 1/8: 1600.
 // abertura em mm (valores iniciais; podem ser mudados pelo USB e ficam na EEPROM)
 const float    ABERTURA_MM = 120.0;           // abertura de cada metade: 12 cm
 const float    MM_POR_VOLTA = 1.75;           // varao roscado M10: passo 1,75 mm por volta
 const float    VOLTAS_ABRIR = ABERTURA_MM / MM_POR_VOLTA;  // 120 / 1,75 = 68,6 voltas
-const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_A4988 && MOTOR == MOTOR_NEMA17) ? 800.0
+const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_TB6600) ? 200.0 * MICROPASSOS
+                                : (DRIVER == DRIVER_A4988 && MOTOR == MOTOR_NEMA17) ? 800.0
                                 : ULN_12V ? 2037.886      // passo inteiro (2 bobinas)
                                 : 4075.77;                // meio passo
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim.
 // Os passos sao dados pelo temporizador 5 (interrupcao): o LCD, o leitor e o
 // USB nunca atrasam o motor, por isso pode ir ao maximo sem perder passos.
-const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : 2000UL;  // arranque e fim (nao perde passos)
+const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_TB6600) ? 1000UL : 2000UL;  // arranque e fim (nao perde passos)
 // velocidade maxima por defeito (muda-se pelo USB: VEL:800 mais rapido / VEL:1100 mais forca):
 //   ULN2003 5 V + 28BYJ  : 700 us (meio passo)    = ~21 rpm
 //   ULN2003 12 V + resist: 1500 us (passo inteiro) = ~20 rpm (pulsos mais lentos: tem forca para arrancar)
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
 //   A4988 12 V + NEMA 17 : 250 us = 300 rpm (12 cm com varao M10 em ~14 s)
-const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_ULN2003) ? 700UL
+//   TB6600 12 V + NEMA 17 a 1/8: 200 us = ~190 rpm (12 cm com varao M10 em ~23 s)
+//     (VEL:150 = 250 rpm mais rapido; VEL:300 = 125 rpm mais forca)
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 200UL
+                                        : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
-const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
+const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 1600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 3000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
@@ -379,7 +402,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x76;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x77;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -448,8 +471,8 @@ void escreverMotor(const uint8_t* pinos, uint8_t bits) {
 // liga / desliga a corrente dos motores (parado: desligado, nao aquece;
 // o varao roscado nao deixa a maquete andar sozinha)
 void bobinas(bool ligar) {
-  if (DRIVER == DRIVER_A4988) {
-    digitalWrite(PIN_M1[2], ligar ? LOW : HIGH);   // EN: LOW = ligado
+  if (PASSO_DIR) {
+    digitalWrite(PIN_M1[2], ligar ? LOW : HIGH);   // EN/ENA: LOW = ligado, HIGH = motor solto
     digitalWrite(PIN_M2[2], ligar ? LOW : HIGH);
   } else if (!ligar) {
     escreverMotor(PIN_M1, 0); escreverMotor(PIN_M2, 0);
@@ -465,12 +488,17 @@ void bobinas(bool ligar) {
 
 // um passo na direcao dir (+1 abre, -1 fecha); posMotor ja foi atualizado
 void darPasso(int8_t dir) {
-  if (DRIVER == DRIVER_A4988) {
-    if (!bobinasLigadas) bobinas(true);
-    digitalWrite(PIN_M1[1], (dir > 0) != INVERTER_M1);   // DIR
-    digitalWrite(PIN_M2[1], (dir > 0) != INVERTER_M2);
-    digitalWrite(PIN_M1[0], HIGH); digitalWrite(PIN_M2[0], HIGH);   // impulso STEP
-    delayMicroseconds(2);
+  if (PASSO_DIR) {
+    static int8_t dirAnt = 0;
+    if (!bobinasLigadas) { bobinas(true); delayMicroseconds(5); }   // TB6600: ENA antes dos pulsos
+    if (dir != dirAnt) {
+      digitalWrite(PIN_M1[1], (dir > 0) != INVERTER_M1);   // DIR
+      digitalWrite(PIN_M2[1], (dir > 0) != INVERTER_M2);
+      dirAnt = dir;
+      delayMicroseconds(5);                                 // TB6600: DIR 5 us antes do PUL
+    }
+    digitalWrite(PIN_M1[0], HIGH); digitalWrite(PIN_M2[0], HIGH);   // impulso STEP / PUL
+    delayMicroseconds(5);                                   // TB6600 precisa de >= 2,5 us
     digitalWrite(PIN_M1[0], LOW);  digitalWrite(PIN_M2[0], LOW);
   } else {
     bobinas(true);
@@ -998,7 +1026,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:1500, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
+  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:200, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1177,9 +1205,12 @@ void setup() {
   iniciarTemporizador();
   Serial.println(F("Campus DC Natal (Mega completo)"));
   Serial.println(F("Luzes (ULN2003A): IN1 -> D31, IN2 -> D33"));
-  Serial.println(USAR_MOTOR2 ? F("2 motores: D38..D41 e D42..D45") : F("1 motor: IN1..IN4 -> D38, D39, D40, D41"));
+  Serial.println(USAR_MOTOR2 ? F("2 motores: D38..D41 e D42..D45")
+                 : PASSO_DIR ? F("1 motor: PUL+ -> D38, DIR+ -> D39, ENA+ -> D40 (PUL-, DIR-, ENA- -> GND)")
+                 : F("1 motor: IN1..IN4 -> D38, D39, D40, D41"));
   Serial.print(F("Motor: ")); Serial.print(MOTOR == MOTOR_28BYJ ? F("28BYJ-48") : F("NEMA 17"));
-  Serial.println(DRIVER == DRIVER_A4988 ? F(" com A4988 a 12 V")
+  Serial.println(DRIVER == DRIVER_TB6600 ? F(" (17HE15-1504S) com TB6600 a 12 V, 1/8 passo, 1,5 A")
+                 : DRIVER == DRIVER_A4988 ? F(" com A4988 a 12 V")
                  : ULN_12V ? F(" com ULN2003 a 12 V + resistencia (passo inteiro)")
                  : F(" com ULN2003 a 5 V (meio passo)"));
   lerCal();
