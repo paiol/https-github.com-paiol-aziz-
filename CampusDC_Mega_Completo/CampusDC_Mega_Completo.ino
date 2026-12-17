@@ -61,11 +61,10 @@
          PUL+ -> D38   PUL- -> GND do Mega
          DIR+ -> D39   DIR- -> GND do Mega
          ENA+ -> D40   ENA- -> GND do Mega
-         (ENA HIGH = motor solto/sem corrente; parado e no botao
-         D47 o motor fica sem corrente. Sem ENA ligado o motor fica
-         sempre com corrente, mas para na mesma sem pulsos.
-         Se o motor nao arrancar: tirar o fio ENA+ (fica sempre
-         ligado) ou mudar ENA_LIGADO para HIGH.)
+         ENA ACIONADO (D40 = HIGH) = driver ligado: o D40 vai a HIGH
+         antes do 1.o impulso e fica HIGH durante todo o movimento.
+         Parado e no botao D47: D40 = LOW (motor sem corrente).
+         (Se um dia o driver funcionar ao contrario: ENA_LIGADO = LOW.)
        Impulsos largos (PULSO_US = 20 us), arranque lento (2500 us)
        e 20 ms com o driver ligado antes do 1.o impulso.
        Potencia: VCC -> +12 V da fonte, GND -> - da fonte.
@@ -230,7 +229,7 @@ const uint8_t  DRIVER = DRIVER_TB6600;        // TB6600 (o atual) / placas ULN20
 const bool     PASSO_DIR = (DRIVER != DRIVER_ULN2003);   // driver com STEP/DIR/EN (A4988, TB6600)
 const uint16_t MICROPASSOS = 8;               // TB6600: micropasso dos DIP (1, 2, 4, 8, 16, 32)
 const uint8_t  PULSO_US    = 20;              // largura do impulso PUL (TB6600 >= 2,5 us; 20 us = seguro)
-const uint8_t  ENA_LIGADO  = LOW;             // ENA que liga o motor (se nao arrancar: HIGH, ou desligar o fio ENA)
+const uint8_t  ENA_LIGADO  = HIGH;            // D40 HIGH = ENA acionado = driver ligado (LOW = motor sem corrente)
 const uint8_t  ALIM_5V = 0, ALIM_12V_RESISTENCIA = 1;
 const uint8_t  ALIMENTACAO = ALIM_12V_RESISTENCIA;  // ULN2003: 12 V com resistencia (mais rapido) / 5 V
 const uint8_t  MOTOR_28BYJ = 0, MOTOR_NEMA17 = 1;

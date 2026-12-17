@@ -14,7 +14,7 @@
 */
 const uint8_t PUL = 38, DIR = 39, ENA = 40, LUZ1 = 31, LUZ2 = 33;
 const long PULSOS_VOLTA = 1600;     // 1/8 de passo nos DIP (S1 OFF, S2 ON, S3 OFF)
-uint8_t  enaNivel = LOW;            // a maioria dos TB6600: LOW (ou fio solto) = motor ligado
+uint8_t  enaNivel = HIGH;           // ENA acionado: D40 HIGH = driver ligado
 unsigned int intervalo = 1500;      // us entre impulsos (1500 = 25 rpm, devagar e com forca)
 
 void lerSerie() {
