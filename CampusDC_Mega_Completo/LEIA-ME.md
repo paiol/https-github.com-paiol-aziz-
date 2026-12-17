@@ -27,7 +27,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 |---|---|
 | **12, 11, 5, 4, 3, 2** | LCD RS, E, D4, D5, D6, D7 |
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
-| **D22** | botão abrir maquete: só abre (fechada/parada); não fecha nem inverte (o outro lado ao GND) |
+| **D22** | botão da maquete: **desligado** (`USAR_BOTAO_D22 = false`); só o cartão mexe a maquete |
 | **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
 | **D47** | botão parar: corta logo os pulsos do motor e apaga as luzes (ao GND) |
 | **D48** | botão mensagem seguinte no LCD (ao GND) |
@@ -140,7 +140,7 @@ Interruptores DIP do TB6600 (confirmar com a tabela impressa no driver):
 - A distância de abertura define-se em voltas ou em mm, e a velocidade com `INTERVALO_MIN_US` (ver acima).
 - Se uma folha rodar ao contrário, trocar `INVERTER_M1` ou `INVERTER_M2`.
 - O fim de curso (D24), se ativado, para os motores e mostra ALARME.
-- O botão **parar** (D47) ou o comando `PARAR` funcionam **sempre**: deixam de mandar pulsos ao driver do motor (bobinas desligadas) e apagam as luzes (D31/D33 a 0). Um toque no D22 ou o cartão voltam a mexer a maquete e as luzes voltam a acender.
+- O botão **parar** (D47) ou o comando `PARAR` funcionam **sempre**: deixam de mandar pulsos ao driver do motor (bobinas desligadas) e apagam as luzes (D31/D33 a 0). O cartão volta a mexer a maquete e as luzes voltam a acender.
 
 ### Porta do DC
 
@@ -194,8 +194,8 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - Uma perna do botão → pino do Mega; a perna do lado oposto (na diagonal) → linha azul (−) ligada ao **GND do Mega**.
 - PIR (D34/D35): código comentado. Contacto da porta (D36): `USAR_CONTACTO = false`.
 
-### Cartão e botão D22
-- Maquete fechada (ou parada): o cartão ou o D22 **abre**. Maquete aberta (ou a meio da abertura): **só o cartão** fecha e tranca a porta; o D22 é ignorado. O botão D32 e o fecho automático foram removidos.
+### Cartão (o botão D22 está desligado)
+- Maquete fechada (ou parada): o cartão **abre**. Maquete aberta (ou a meio da abertura): o cartão fecha e tranca a porta. O botão D22 não faz nada (`USAR_BOTAO_D22 = false`). O botão D32 e o fecho automático foram removidos.
 - Ao fechar, a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
 - O leitor ignora o mesmo cartão durante 3 s (para não abrir e fechar de seguida).
 
@@ -213,7 +213,7 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 ## Só o cartão inverte o motor
 
 - **Só o cartão faz o motor rodar ao contrário.** A abrir → cartão: **inverte e passa a fechar**. A fechar → cartão: **inverte e passa a abrir**. Aberta → cartão: fecha.
-- Botão D22: **só abre** (maquete fechada ou parada). A andar ou aberta, o D22 é ignorado (Monitor Série: `D22 ignorado: so o cartao inverte o motor`). Para o D22 voltar a fechar/inverter: `BOTAO_D22_INVERTE = true`.
+- Botão D22: **desligado** (Monitor Série: `D22 desligado: use o cartao`). Para voltar a ligar: `USAR_BOTAO_D22 = true` (só abre) e, se quiser que também inverta, `BOTAO_D22_INVERTE = true`.
 - O motor trava suavemente (cerca de 1 volta = 1,25 mm) antes de inverter, para não perder passos.
 - O impulso PUL é terminado pelo temporizador (sem esperas dentro da interrupção), por isso o leitor de cartões é sempre atendido com o motor a andar.
 - Se o cartão não inverter: abrir o Monitor Série (9600) e passar o cartão com o motor a andar. `CARTAO:DC:…` = lido; `Leitura com erro (n bits)` = ruído do motor nos fios do leitor (afastar os fios D0/D1 dos fios do motor, GND comum, condensador 1000 µF nos 12 V do leitor); nada = o leitor não recebeu o cartão (alimentação 12 V do leitor a cair quando o motor anda).

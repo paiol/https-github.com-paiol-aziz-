@@ -31,13 +31,12 @@
    ABRIR MAQUETE
    ----------------------------------------------------------
      Botoes (cada um entre o pino e GND):
-       D22 maquete: so ABRE (maquete fechada ou parada). Nunca fecha nem
-                   inverte o motor: o sentido so muda com o CARTAO
-                   (BOTAO_D22_INVERTE = false).
+       D22 maquete: DESLIGADO (USAR_BOTAO_D22 = false). A maquete so
+                   abre / fecha / inverte com o CARTAO.
        D46 saida : abre a porta do DC por dentro
        D47 parar : corta logo os pulsos do motor (bobinas desligadas) e
-                   apaga as luzes; funciona sempre (toque no D22 ou o
-                   cartao voltam a mexer a maquete)
+                   apaga as luzes; funciona sempre (o cartao volta a
+                   mexer a maquete)
        D48 msg   : passa logo para a mensagem seguinte no LCD
      LED do Mega (D13) = maquete aberta.
      LUZES LED (fio de cobre, caixa de 2 pilhas AA): acendem quando a
@@ -147,7 +146,7 @@
      Ao fechar recua sempre exatamente o que avancou.
      A maquete NAO fecha sozinha: o motor so roda ao contrario quando
      e passado um cartao (ou com o comando FECHAR pelo USB).
-     Botao D22: so abre (fechada/parada); a andar ou aberta e ignorado.
+     Botao D22: desligado (USAR_BOTAO_D22 = false).
      O codigo do sensor de aproximacao (PIR D34/D35) esta comentado
      (desligado); o contacto da porta tambem (USAR_CONTACTO = false).
 
@@ -278,7 +277,9 @@ const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB66
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 10000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
-// botao D22: false = so abre (fechada/parada), nunca inverte o motor (so o cartao inverte)
+// botao D22: desligado (so o cartao mexe a maquete). true = volta a funcionar
+const bool     USAR_BOTAO_D22    = false;
+// (se USAR_BOTAO_D22) false = D22 so abre (fechada/parada), nunca inverte o motor
 const bool     BOTAO_D22_INVERTE = false;
 // cartao: abre / fecha a maquete e inverte o motor a meio do movimento
 const bool     QUALQUER_CARTAO_ABRE_MAQUETE = true;  // true: qualquer cartao abre/fecha (false: so os gravados)
@@ -700,8 +701,9 @@ bool botaoCarregado(uint8_t i) {
 }
 
 void lerBotao() {
-  if (botaoCarregado(0)) {                    // D22: so abre; so o cartao inverte o motor
-    if (BOTAO_D22_INVERTE || estado == FECHADO || estado == PARADO || estado == ERRO)
+  if (botaoCarregado(0)) {                    // D22: desligado; so o cartao mexe a maquete
+    if (!USAR_BOTAO_D22) Serial.println(F("D22 desligado: use o cartao"));
+    else if (BOTAO_D22_INVERTE || estado == FECHADO || estado == PARADO || estado == ERRO)
       alternarMaquete("botao D22");
     else Serial.println(F("D22 ignorado: so o cartao inverte o motor"));
   }
