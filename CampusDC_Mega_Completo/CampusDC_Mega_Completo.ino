@@ -65,7 +65,7 @@
          antes do 1.o impulso e fica HIGH durante todo o movimento.
          Parado e no botao D47: D40 = LOW (motor sem corrente).
          (Se um dia o driver funcionar ao contrario: ENA_LIGADO = LOW.)
-       Impulsos largos (PULSO_US = 20 us), arranque lento (2500 us)
+       Impulsos largos (PULSO_US = 50 us), arranque lento (5000 us)
        e 20 ms com o driver ligado antes do 1.o impulso.
        Potencia: VCC -> +12 V da fonte, GND -> - da fonte.
        Motor: A+ preto, A- verde, B+ vermelho, B- azul.
@@ -190,8 +190,8 @@
      ABERTURA:120 / ROSCA:1.75   -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:400                     -> velocidade maxima (us por passo;
-                                    menor = mais rapido, 100..3000)
+     VEL:800                     -> velocidade maxima (us por passo;
+                                    menor = mais rapido, 100..10000)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
      LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
      AJUDA                       -> mostra os comandos
@@ -228,7 +228,7 @@ const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1, DRIVER_TB6600 = 2;
 const uint8_t  DRIVER = DRIVER_TB6600;        // TB6600 (o atual) / placas ULN2003 / A4988
 const bool     PASSO_DIR = (DRIVER != DRIVER_ULN2003);   // driver com STEP/DIR/EN (A4988, TB6600)
 const uint16_t MICROPASSOS = 8;               // TB6600: micropasso dos DIP (1, 2, 4, 8, 16, 32)
-const uint8_t  PULSO_US    = 20;              // largura do impulso PUL (TB6600 >= 2,5 us; 20 us = seguro)
+const uint8_t  PULSO_US    = 50;              // largura do impulso PUL (TB6600 >= 2,5 us; 50 us = bem largo)
 const uint8_t  ENA_LIGADO  = HIGH;            // D40 HIGH = ENA acionado = driver ligado (LOW = motor sem corrente)
 const uint8_t  ALIM_5V = 0, ALIM_12V_RESISTENCIA = 1;
 const uint8_t  ALIMENTACAO = ALIM_12V_RESISTENCIA;  // ULN2003: 12 V com resistencia (mais rapido) / 5 V
@@ -252,19 +252,19 @@ const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_TB6600) ? 200.0 * MICROPASSO
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim.
 // Os passos sao dados pelo temporizador 5 (interrupcao): o LCD, o leitor e o
 // USB nunca atrasam o motor, por isso pode ir ao maximo sem perder passos.
-const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_TB6600) ? 2500UL : 2000UL;  // arranque e fim (nao perde passos)
+const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_TB6600) ? 5000UL : 2000UL;  // arranque e fim (nao perde passos)
 // velocidade maxima por defeito (muda-se pelo USB: VEL:800 mais rapido / VEL:1100 mais forca):
 //   ULN2003 5 V + 28BYJ  : 700 us (meio passo)    = ~21 rpm
 //   ULN2003 12 V + resist: 1500 us (passo inteiro) = ~20 rpm (pulsos mais lentos: tem forca para arrancar)
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
 //   A4988 12 V + NEMA 17 : 250 us = 300 rpm (12 cm com varao M10 em ~14 s)
-//   TB6600 12 V + NEMA 17 a 1/8: 400 us = ~94 rpm (12 cm com varao M10 em ~46 s)
-//     arranca a 2500 us (15 rpm, muita forca); VEL:300 mais rapido, VEL:600 mais forca
-const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 400UL
+//   TB6600 12 V + NEMA 17 a 1/8: 800 us = ~47 rpm (12 cm com varao M10 em ~1 min 30 s)
+//     arranca a 5000 us (7,5 rpm, forca maxima); VEL:600 mais rapido, VEL:2000 mais forca
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 800UL
                                         : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
-const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 3200 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
-const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 3000;   // limites do comando VEL
+const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 1600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
+const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 10000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // cartao: abre / fecha a maquete (igual ao botao D22)
@@ -407,7 +407,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x78;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x79;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -1036,7 +1036,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:400, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
+  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:800, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1100,7 +1100,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:400 (100 = mais rapido .. 3000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:800 (100 = mais rapido .. 10000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
