@@ -56,16 +56,16 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 
 ### Abertura: voltas, mm e velocidade
 
-**Mecânica: varão roscado M10, passo 1,75 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,75 mm por volta** (`MM_POR_VOLTA = 1.75`). Pôr massa / óleo de silicone no varão.
-Eixo do motor (5 mm) ao varão (10 mm): acoplador flexível 5×10 mm.
+**Mecânica: varão roscado M8, passo 1,25 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,25 mm por volta** (`MM_POR_VOLTA = 1.25`). Pôr massa / óleo de silicone no varão.
+Eixo do motor (5 mm) ao varão (8 mm): acoplador flexível 5×8 mm.
 
-Por defeito cada metade abre **12 cm** (`ABERTURA_MM = 120`) = **68,6 voltas** do motor: **~3 min 30 s** a 12 V com resistência (`VEL:1500`, pulsos mais lentos para o motor ter força para rodar). Se rodar bem, experimente `VEL:1200` (~2 min 50 s); se vibrar sem rodar, `VEL:2000`.
+Por defeito a maquete abre **30 cm** (`ABERTURA_MM = 300`) = **240 voltas** do motor = 384 000 impulsos (TB6600 a 1/8): **~2 min 35 s** com `VEL:400`. `VEL:300` ≈ 2 min; se perder passos, `VEL:600` (~3 min 50 s) ou `VEL:800` (~5 min).
 
 > Mais rápido: varão trapezoidal T8 (`ROSCA:8`, 10 cm em ~25 s), correia GT2 com polia de 20 dentes (`ROSCA:40`, ~5 s), ou motor NEMA 17 com A4988 (o M10 a ~300 rpm abre 10 cm em ~12 s).
 
 | Comando | Efeito |
 |---|---|
-| `VOLTAS:68.6` | abertura em voltas do motor (68,6 × 1,75 = 120 mm) |
+| `VOLTAS:240` | abertura em voltas do motor (240 × 1,25 = 300 mm) |
 | `ABERTURA:70` | quanto cada metade se afasta (mm) |
 | `ROSCA:1.75` | passo do varão roscado (mm por volta; M10 = 1.75, M8 = 1.25, M6 = 1, T8 = 8) |
 | `CARRETO:12` | só se trocar o varão por um carreto: diâmetro em mm |
@@ -102,7 +102,7 @@ Interruptores DIP do TB6600 (confirmar com a tabela impressa no driver):
 
 - Se escolher outro micropasso nos DIP, mudar `MICROPASSOS` no programa (1, 2, 4, 8, 16 ou 32), senão a abertura sai errada.
 - Impulsos PUL largos (`PULSO_US = 50` µs), arranque lento (5000 µs ≈ 7,5 rpm) e o driver fica 20 ms ligado antes do 1.º impulso.
-- Velocidade por defeito `VEL:800` ≈ 47 rpm: **12 cm com o varão M10 em ~1 min 30 s**. `VEL:600` mais rápido; se zumbir sem rodar, `VEL:2000` ou `VEL:5000` (muito devagar, força máxima).
+- Velocidade por defeito `VEL:400` ≈ 94 rpm: **30 cm com o varão M8 em ~2 min 35 s**. `VEL:300` mais rápido (~2 min); se zumbir sem rodar ou perder passos, `VEL:800` (~5 min) ou mais.
 - **Motor zumbe mas não roda:** quase sempre os pares de fios do motor estão trocados. Com o driver desligado, medir com o multímetro: os 2 fios de uma bobina dão ~2 Ω (esses vão a A+/A−), os outros 2 a B+/B−. Testar também com o motor solto do varão.
 - **ENA acionado:** `ENA_LIGADO = HIGH` — o D40 vai a HIGH antes do 1.º impulso e fica HIGH durante todo o movimento (driver ligado). Se o motor não arrancar, confirmar os interruptores de corrente (1,5 A) e os pares de fios do motor (preto/verde, vermelho/azul).
 - Com o motor parado e no botão **D47** o D40 fica LOW: o driver deixa de dar corrente (não aquece) e não recebe pulsos.
