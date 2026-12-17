@@ -31,8 +31,9 @@
    ABRIR MAQUETE
    ----------------------------------------------------------
      Botoes (cada um entre o pino e GND):
-       D22 maquete: 1 toque abre, outro fecha (tambem a meio do movimento)
-                   e ao fechar tranca a porta do DC (igual ao cartao).
+       D22 maquete: so ABRE (maquete fechada ou parada). Nunca fecha nem
+                   inverte o motor: o sentido so muda com o CARTAO
+                   (BOTAO_D22_INVERTE = false).
        D46 saida : abre a porta do DC por dentro
        D47 parar : corta logo os pulsos do motor (bobinas desligadas) e
                    apaga as luzes; funciona sempre (toque no D22 ou o
@@ -135,7 +136,7 @@
      MOVER:5 / MOVER:-5 (anda 5 mm, para acertar), ZERO (posicao
      atual = fechada).
 
-   CARTAO E BOTAO D22 (fazem a mesma coisa)
+   CARTAO (o unico que inverte o motor)
    ----------------------------------------------------------
      Maquete fechada (ou parada): abre.
      Maquete aberta ou a abrir: fecha e tranca a porta do DC.
@@ -144,7 +145,9 @@
      Qualquer cartao serve para a maquete (QUALQUER_CARTAO_ABRE_MAQUETE);
      a fechadura da porta so abre com cartao autorizado.
      Ao fechar recua sempre exatamente o que avancou.
-     A maquete NAO fecha sozinha (so com cartao, D22 ou FECHAR).
+     A maquete NAO fecha sozinha: o motor so roda ao contrario quando
+     e passado um cartao (ou com o comando FECHAR pelo USB).
+     Botao D22: so abre (fechada/parada); a andar ou aberta e ignorado.
      O codigo do sensor de aproximacao (PIR D34/D35) esta comentado
      (desligado); o contacto da porta tambem (USAR_CONTACTO = false).
 
@@ -275,7 +278,9 @@ const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB66
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 10000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
-// cartao: abre / fecha a maquete (igual ao botao D22)
+// botao D22: false = so abre (fechada/parada), nunca inverte o motor (so o cartao inverte)
+const bool     BOTAO_D22_INVERTE = false;
+// cartao: abre / fecha a maquete e inverte o motor a meio do movimento
 const bool     QUALQUER_CARTAO_ABRE_MAQUETE = true;  // true: qualquer cartao abre/fecha (false: so os gravados)
                                                      // (a fechadura do DC so abre com cartao autorizado)
 // ---- SENSOR DE APROXIMACAO (PIR) - codigo comentado ----
@@ -550,7 +555,7 @@ ISR(TIMER5_COMPB_vect) {
 }
 
 // interrupcao: da um passo e marca a hora do passo seguinte.
-// Se o alvo mudar de sentido a meio (cartao / D22 a meio do movimento),
+// Se o alvo mudar de sentido a meio (cartao a meio do movimento),
 // o motor trava suavemente, inverte e segue para o novo alvo.
 volatile uint16_t nRampa = 0;   // velocidade atual: passos dentro da rampa (0 = arranque)
 volatile int8_t   dirAtual = 0; // sentido em que o motor esta a andar (0 = parado)
@@ -695,7 +700,11 @@ bool botaoCarregado(uint8_t i) {
 }
 
 void lerBotao() {
-  if (botaoCarregado(0)) alternarMaquete("botao D22");   // igual ao cartao
+  if (botaoCarregado(0)) {                    // D22: so abre; so o cartao inverte o motor
+    if (BOTAO_D22_INVERTE || estado == FECHADO || estado == PARADO || estado == ERRO)
+      alternarMaquete("botao D22");
+    else Serial.println(F("D22 ignorado: so o cartao inverte o motor"));
+  }
   if (botaoCarregado(1)) saidaPorBotao();     // saida da porta do DC
   if (botaoCarregado(2)) pararTudo();        // D47: para motor e luzes (sempre)
   if (botaoCarregado(3)) mensagemSeguinte();  // LCD
@@ -744,7 +753,8 @@ void atualizarTorre() {
   analogWrite(PIN_ESTRELA, estrelaB);
 }
 
-// cartao e botao D22: abre se fechada / parada, fecha (e tranca a porta) se aberta / a abrir
+// cartao: abre se fechada / parada, fecha (e tranca a porta) se aberta / a abrir,
+// e a meio do movimento inverte o motor (a fechar -> volta a abrir)
 void alternarMaquete(const char* quem) {
   Serial.print(F("MAQUETE: ")); Serial.println(quem);
   if (estado == ABERTO || estado == ABRINDO) {
@@ -978,7 +988,7 @@ void cartaoLido(uint32_t c) {
     Serial.print(F("CARTAO:DC:")); Serial.println(t);
     sinalLeitor(true);
     bool vaiAbrir = !(estado == ABERTO || estado == ABRINDO);
-    alternarMaquete("cartao");                // igual ao botao D22
+    alternarMaquete("cartao");                // abre / fecha / inverte o motor
     if (vaiAbrir) {
       if (CARTAO_ABRE_PORTA) abrirPorta();
       snprintf(l2, sizeof(l2), "Cartao n.%d", i + 1);

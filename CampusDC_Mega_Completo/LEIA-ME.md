@@ -27,7 +27,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 |---|---|
 | **12, 11, 5, 4, 3, 2** | LCD RS, E, D4, D5, D6, D7 |
 | **5V / GND** | LCD VDD/VSS, RW ao GND, potenciómetro, luz com 220 Ω |
-| **D22** | botão abrir maquete: abre / fecha (o outro lado ao GND) |
+| **D22** | botão abrir maquete: só abre (fechada/parada); não fecha nem inverte (o outro lado ao GND) |
 | **D46** | botão de saída: abre a porta do DC por dentro (ao GND) |
 | **D47** | botão parar: corta logo os pulsos do motor e apaga as luzes (ao GND) |
 | **D48** | botão mensagem seguinte no LCD (ao GND) |
@@ -51,7 +51,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 - Cartões já autorizados no programa (`CARTOES_FIXOS`): **0010511316** e **0010512820**. Outros: `APRENDER` ou `ADD:`.
 - O motor abre a maquete ao aproximar um **cartão gravado** (autorizado) do leitor. Cartões não gravados não abrem nada (`QUALQUER_CARTAO_ABRE_MAQUETE = false`; pôr `true` para qualquer cartão abrir a maquete).
 - O código do **sensor de aproximação (PIR)** está comentado no programa (não faz nada).
-- A maquete **não fecha sozinha**: fecha com o cartão, o botão D22 ou o comando `FECHAR`.
+- A maquete **não fecha sozinha**: o motor só roda ao contrário com o cartão (ou o comando `FECHAR` pelo USB).
 - Se aparecer alguém enquanto fecha, volta a abrir.
 
 ### Abertura: voltas, mm e velocidade
@@ -194,8 +194,8 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - Uma perna do botão → pino do Mega; a perna do lado oposto (na diagonal) → linha azul (−) ligada ao **GND do Mega**.
 - PIR (D34/D35): código comentado. Contacto da porta (D36): `USAR_CONTACTO = false`.
 
-### Cartão e botão D22 (fazem a mesma coisa)
-- Maquete fechada (ou parada): o cartão autorizado ou o D22 **abre**. Maquete aberta (ou a meio da abertura): o cartão ou o D22 **fecha** e tranca a porta. O botão D32 e o fecho automático foram removidos.
+### Cartão e botão D22
+- Maquete fechada (ou parada): o cartão ou o D22 **abre**. Maquete aberta (ou a meio da abertura): **só o cartão** fecha e tranca a porta; o D22 é ignorado. O botão D32 e o fecho automático foram removidos.
 - Ao fechar, a maquete **recua sempre exatamente o que avançou** e para na posição fechada. No Monitor Série aparece `A recuar X mm (~Y s), o mesmo que avancou`.
 - O leitor ignora o mesmo cartão durante 3 s (para não abrir e fechar de seguida).
 
@@ -210,10 +210,10 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - Teste pelo Monitor Série: `LUZES:1` acende, `LUZES:0` apaga (até ao próximo movimento). `ENTRADAS` mostra `Luzes: D31=… D33=…`.
 - Se o Monitor Série disser `LUZES:APAGADAS` e `ENTRADAS` mostrar `D31=0 D33=0` mas as luzes continuarem acesas, o problema é da ligação: os LEDs A e B da placa devem estar apagados; confirmar que o fio negativo das luzes foi mesmo cortado e que só passa pela saída OUT1/OUT2.
 
-## Cartão / botão D22 a meio do movimento
+## Só o cartão inverte o motor
 
-- A abrir → um toque (cartão ou D22) **inverte e passa a fechar**.
-- A fechar → um toque **inverte e passa a abrir**.
+- **Só o cartão faz o motor rodar ao contrário.** A abrir → cartão: **inverte e passa a fechar**. A fechar → cartão: **inverte e passa a abrir**. Aberta → cartão: fecha.
+- Botão D22: **só abre** (maquete fechada ou parada). A andar ou aberta, o D22 é ignorado (Monitor Série: `D22 ignorado: so o cartao inverte o motor`). Para o D22 voltar a fechar/inverter: `BOTAO_D22_INVERTE = true`.
 - O motor trava suavemente (cerca de 1 volta = 1,25 mm) antes de inverter, para não perder passos.
 - O impulso PUL é terminado pelo temporizador (sem esperas dentro da interrupção), por isso o leitor de cartões é sempre atendido com o motor a andar.
 - Se o cartão não inverter: abrir o Monitor Série (9600) e passar o cartão com o motor a andar. `CARTAO:DC:…` = lido; `Leitura com erro (n bits)` = ruído do motor nos fios do leitor (afastar os fios D0/D1 dos fios do motor, GND comum, condensador 1000 µF nos 12 V do leitor); nada = o leitor não recebeu o cartão (alimentação 12 V do leitor a cair quando o motor anda).
