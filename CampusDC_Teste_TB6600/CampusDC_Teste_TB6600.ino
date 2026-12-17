@@ -15,7 +15,7 @@
 const uint8_t PUL = 38, DIR = 39, ENA = 40, LUZ1 = 31, LUZ2 = 33;
 const long PULSOS_VOLTA = 1600;     // 1/8 de passo nos DIP (S1 OFF, S2 ON, S3 OFF)
 uint8_t  enaNivel = HIGH;           // ENA acionado: D40 HIGH = driver ligado
-unsigned int intervalo = 1500;      // us entre impulsos (1500 = 25 rpm, devagar e com forca)
+unsigned int intervalo = 740;       // us entre impulsos (740 = ~50 rpm, o dobro de 1500)
 
 void lerSerie() {
   while (Serial.available()) {
@@ -23,7 +23,7 @@ void lerSerie() {
     if (c == 'e') { enaNivel = !enaNivel; digitalWrite(ENA, enaNivel);
                     Serial.print(F("ENA agora = ")); Serial.println(enaNivel ? F("HIGH") : F("LOW")); }
     if (c == 'l' && intervalo < 10000) { intervalo += 500; Serial.print(F("intervalo us = ")); Serial.println(intervalo); }
-    if (c == 'r' && intervalo > 500)   { intervalo -= 250; Serial.print(F("intervalo us = ")); Serial.println(intervalo); }
+    if (c == 'r' && intervalo > 200)   { intervalo -= 100; Serial.print(F("intervalo us = ")); Serial.println(intervalo); }
   }
 }
 
