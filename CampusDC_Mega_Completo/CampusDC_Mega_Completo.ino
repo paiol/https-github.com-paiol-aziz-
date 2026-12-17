@@ -66,7 +66,9 @@
          movimento. Parado e no botao D47: D40 = 5 V (motor solto,
          sem corrente). (ENA_LIGADO = LOW; HIGH para o contrario.)
        Impulsos largos (PULSO_US = 50 us), arranque lento (5000 us)
-       e 20 ms com o driver ligado antes do 1.o impulso.
+       e 20 ms com o driver ligado antes do 1.o impulso. O impulso e
+       terminado pelo temporizador (sem esperas): o leitor de cartoes
+       funciona sempre, tambem com o motor a andar.
        Potencia: VCC -> +12 V da fonte, GND -> - da fonte.
        Motor: A+ preto, A- verde, B+ vermelho, B- azul.
        Interruptores DIP (confirmar com a tabela do driver):
@@ -195,7 +197,7 @@
      ABERTURA:150 / ROSCA:1.25   -> abertura em mm (max 150) / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:400                     -> velocidade maxima (us por passo;
+     VEL:150                     -> velocidade maxima (us por passo;
                                     menor = mais rapido, 100..10000)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
      LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
@@ -264,12 +266,13 @@ const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_T
 //   ULN2003 12 V + resist: 1500 us (passo inteiro) = ~20 rpm (pulsos mais lentos: tem forca para arrancar)
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
 //   A4988 12 V + NEMA 17 : 250 us = 300 rpm (12 cm com varao M10 em ~14 s)
-//   TB6600 12 V + NEMA 17 a 1/8: 400 us = ~94 rpm (15 cm com varao M8 em ~1 min 19 s)
-//     arranca a 5000 us (7,5 rpm, forca maxima); VEL:300 mais rapido (~1 min), VEL:800 mais forca (~2 min 35 s)
-const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 400UL
+//   TB6600 12 V + NEMA 17 a 1/8: 150 us = 250 rpm (15 cm com varao M8 em ~31 s)
+//     arranca a 5000 us (7,5 rpm, forca maxima) e acelera em 2 voltas;
+//     VEL:120 mais rapido (~25 s), VEL:200 (~40 s) / VEL:400 (~79 s) mais forca
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 150UL
                                         : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
-const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 1600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
+const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 3200 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 10000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
@@ -413,7 +416,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x7E;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x7F;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -508,33 +511,43 @@ void bobinas(bool ligar) {
   bobinasLigadas = ligar;
 }
 
-// um passo na direcao dir (+1 abre, -1 fecha); posMotor ja foi atualizado
+// pino DIR (TB6600/A4988): sentido escrito nos pinos (0 = ainda nao escrito)
+int8_t dirPino = 0;
+void escreverDir(int8_t dir) {
+  digitalWrite(PIN_M1[1], (dir > 0) != INVERTER_M1);
+  digitalWrite(PIN_M2[1], (dir > 0) != INVERTER_M2);
+  dirPino = dir;
+}
+
+// um passo na direcao dir (+1 abre, -1 fecha); posMotor ja foi atualizado.
+// TB6600/A4988: so sobe o PUL; o temporizador baixa-o sozinho PULSO_US depois
+// (comparacao B), por isso a interrupcao nunca fica parada a espera e o
+// leitor de cartoes (D20/D21) e sempre atendido, mesmo com o motor a andar.
 void darPasso(int8_t dir) {
+  (void)dir;
   if (PASSO_DIR) {
-    static int8_t dirAnt = 0;
-    if (dir != dirAnt) {
-      digitalWrite(PIN_M1[1], (dir > 0) != INVERTER_M1);   // DIR
-      digitalWrite(PIN_M2[1], (dir > 0) != INVERTER_M2);
-      dirAnt = dir;
-      delayMicroseconds(PULSO_US);                          // TB6600: DIR antes do PUL
-    }
     digitalWrite(PIN_M1[0], HIGH); digitalWrite(PIN_M2[0], HIGH);   // impulso STEP / PUL
-    delayMicroseconds(PULSO_US);                            // impulso largo (TB6600)
-    digitalWrite(PIN_M1[0], LOW);  digitalWrite(PIN_M2[0], LOW);
   } else {
     bobinas(true);
   }
 }
 
 // temporizador 5 (pinos 44/45/46 so usados como digitais): conta a 2 MHz
+// comparacao A = hora do passo seguinte; comparacao B = fim do impulso PUL
 void iniciarTemporizador() {
   noInterrupts();
   TCCR5A = 0;
   TCCR5B = (1 << WGM52) | (1 << CS51);   // CTC, prescaler 8 -> 0,5 us
   TCNT5  = 0;
   OCR5A  = 1999;                         // 1 ms ate ao primeiro passo
-  TIMSK5 |= (1 << OCIE5A);
+  OCR5B  = PULSO_US * 2 + 20;            // PUL fica HIGH >= PULSO_US
+  TIMSK5 |= (1 << OCIE5A) | (1 << OCIE5B);
   interrupts();
+}
+
+// fim do impulso PUL (sem delay dentro das interrupcoes)
+ISR(TIMER5_COMPB_vect) {
+  if (PASSO_DIR) { digitalWrite(PIN_M1[0], LOW); digitalWrite(PIN_M2[0], LOW); }
 }
 
 // interrupcao: da um passo e marca a hora do passo seguinte.
@@ -543,6 +556,9 @@ void iniciarTemporizador() {
 volatile uint16_t nRampa = 0;   // velocidade atual: passos dentro da rampa (0 = arranque)
 volatile int8_t   dirAtual = 0; // sentido em que o motor esta a andar (0 = parado)
 ISR(TIMER5_COMPA_vect) {
+  static uint16_t imAnt = 0;
+  static unsigned long v1 = 0;
+  const unsigned long v0 = 1000000UL / INTERVALO_INICIO_US;
   long falta = alvoMotor - posMotor;
   if (falta == 0) {
     if (bobinasLigadas) bobinas(false);   // parado: bobinas desligadas (nao aquece)
@@ -558,6 +574,11 @@ ISR(TIMER5_COMPA_vect) {
   }
   int8_t dirAlvo = (falta > 0) ? 1 : -1;
   if (dirAtual == 0 || nRampa == 0) dirAtual = dirAlvo;   // parado/devagar: pode inverter ja
+  if (PASSO_DIR && dirAtual != dirPino) { // muda o DIR e so da o impulso no tique seguinte
+    escreverDir(dirAtual);
+    OCR5A = INTERVALO_INICIO_US * 2 - 1;
+    return;
+  }
   posMotor += dirAtual;
   darPasso(dirAtual);
   // rampa: acelera ate a velocidade maxima, trava antes do alvo e
@@ -565,10 +586,9 @@ ISR(TIMER5_COMPA_vect) {
   long faltam = (alvoMotor - posMotor) * dirAtual;      // < 0: alvo ficou para tras
   if (dirAtual != dirAlvo || faltam <= (long)nRampa) { if (nRampa > 0) nRampa--; }
   else if (nRampa < (uint16_t)RAMPA_PASSOS) nRampa++;
-  const unsigned long v0 = 1000000UL / INTERVALO_INICIO_US;
   uint16_t im = intervaloMin;
+  if (im != imAnt) { imAnt = im; v1 = 1000000UL / im; }  // so faz esta conta quando muda o VEL
   if (im < INTERVALO_INICIO_US && nRampa < (uint16_t)RAMPA_PASSOS) {
-    unsigned long v1 = 1000000UL / im;
     unsigned long v = v0 + (v1 - v0) * nRampa / RAMPA_PASSOS;
     OCR5A = (uint16_t)(2000000UL / v) - 1;  // proximo passo daqui a 1/v segundos
   } else {
@@ -1059,7 +1079,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:120, ABERTURA:150, ROSCA:1.25, CARRETO:12, VEL:400, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
+  Serial.println(F("  VOLTAS:120, ABERTURA:150, ROSCA:1.25, CARRETO:12, VEL:150, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1123,7 +1143,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:400 (100 = mais rapido .. 10000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:150 (100 = mais rapido .. 10000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
