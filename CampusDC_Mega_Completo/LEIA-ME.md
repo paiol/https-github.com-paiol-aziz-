@@ -101,7 +101,9 @@ Interruptores DIP do TB6600 (confirmar com a tabela impressa no driver):
 | corrente **1,5 A** (pico 1,7 A) | | | | ON | ON | OFF |
 
 - Se escolher outro micropasso nos DIP, mudar `MICROPASSOS` no programa (1, 2, 4, 8, 16 ou 32), senão a abertura sai errada.
-- Velocidade por defeito `VEL:200` ≈ 190 rpm: **12 cm com o varão M10 em ~23 s** (arranca e trava devagar). `VEL:150` ≈ 250 rpm (mais rápido); se o motor apitar sem rodar ou perder passos, `VEL:300` (125 rpm, mais força).
+- Impulsos PUL largos (`PULSO_US = 20` µs), arranque lento (2500 µs ≈ 15 rpm) e o driver fica 20 ms ligado antes do 1.º impulso.
+- Velocidade por defeito `VEL:400` ≈ 94 rpm: **12 cm com o varão M10 em ~46 s**. `VEL:300` mais rápido; se apitar sem rodar, `VEL:600` (mais força).
+- **Se o motor não arrancar:** tirar o fio ENA+ (o driver fica sempre ligado) ou mudar `ENA_LIGADO` para `HIGH`; confirmar os interruptores de corrente (1,5 A) e os pares de fios do motor (preto/verde, vermelho/azul).
 - Com o motor parado e no botão **D47** o ENA fica HIGH: o driver deixa de dar corrente (não aquece) e não recebe pulsos. Se o ENA não estiver ligado, o motor fica sempre com corrente mas para na mesma.
 - Se rodar ao contrário (abre quando devia fechar): trocar `INVERTER_M1`, ou trocar os fios A+ e A− no driver (com o driver **desligado**).
 - Nunca ligar/desligar os fios do motor com o driver ligado.

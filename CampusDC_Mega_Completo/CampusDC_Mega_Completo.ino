@@ -63,7 +63,11 @@
          ENA+ -> D40   ENA- -> GND do Mega
          (ENA HIGH = motor solto/sem corrente; parado e no botao
          D47 o motor fica sem corrente. Sem ENA ligado o motor fica
-         sempre com corrente, mas para na mesma sem pulsos.)
+         sempre com corrente, mas para na mesma sem pulsos.
+         Se o motor nao arrancar: tirar o fio ENA+ (fica sempre
+         ligado) ou mudar ENA_LIGADO para HIGH.)
+       Impulsos largos (PULSO_US = 20 us), arranque lento (2500 us)
+       e 20 ms com o driver ligado antes do 1.o impulso.
        Potencia: VCC -> +12 V da fonte, GND -> - da fonte.
        Motor: A+ preto, A- verde, B+ vermelho, B- azul.
        Interruptores DIP (confirmar com a tabela do driver):
@@ -187,7 +191,7 @@
      ABERTURA:120 / ROSCA:1.75   -> abertura em mm / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:200                     -> velocidade maxima (us por passo;
+     VEL:400                     -> velocidade maxima (us por passo;
                                     menor = mais rapido, 100..3000)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
      LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
@@ -225,6 +229,8 @@ const uint8_t  DRIVER_ULN2003 = 0, DRIVER_A4988 = 1, DRIVER_TB6600 = 2;
 const uint8_t  DRIVER = DRIVER_TB6600;        // TB6600 (o atual) / placas ULN2003 / A4988
 const bool     PASSO_DIR = (DRIVER != DRIVER_ULN2003);   // driver com STEP/DIR/EN (A4988, TB6600)
 const uint16_t MICROPASSOS = 8;               // TB6600: micropasso dos DIP (1, 2, 4, 8, 16, 32)
+const uint8_t  PULSO_US    = 20;              // largura do impulso PUL (TB6600 >= 2,5 us; 20 us = seguro)
+const uint8_t  ENA_LIGADO  = LOW;             // ENA que liga o motor (se nao arrancar: HIGH, ou desligar o fio ENA)
 const uint8_t  ALIM_5V = 0, ALIM_12V_RESISTENCIA = 1;
 const uint8_t  ALIMENTACAO = ALIM_12V_RESISTENCIA;  // ULN2003: 12 V com resistencia (mais rapido) / 5 V
 const uint8_t  MOTOR_28BYJ = 0, MOTOR_NEMA17 = 1;
@@ -247,18 +253,18 @@ const float    PASSOS_POR_VOLTA = (DRIVER == DRIVER_TB6600) ? 200.0 * MICROPASSO
 // velocidade: arranca devagar, acelera ate INTERVALO_MIN_US e trava no fim.
 // Os passos sao dados pelo temporizador 5 (interrupcao): o LCD, o leitor e o
 // USB nunca atrasam o motor, por isso pode ir ao maximo sem perder passos.
-const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_TB6600) ? 1000UL : 2000UL;  // arranque e fim (nao perde passos)
+const unsigned long INTERVALO_INICIO_US = ULN_12V ? 3500UL : (DRIVER == DRIVER_TB6600) ? 2500UL : 2000UL;  // arranque e fim (nao perde passos)
 // velocidade maxima por defeito (muda-se pelo USB: VEL:800 mais rapido / VEL:1100 mais forca):
 //   ULN2003 5 V + 28BYJ  : 700 us (meio passo)    = ~21 rpm
 //   ULN2003 12 V + resist: 1500 us (passo inteiro) = ~20 rpm (pulsos mais lentos: tem forca para arrancar)
 //   A4988 12 V + 28BYJ   : 350 us = ~42 rpm (o dobro)
 //   A4988 12 V + NEMA 17 : 250 us = 300 rpm (12 cm com varao M10 em ~14 s)
-//   TB6600 12 V + NEMA 17 a 1/8: 200 us = ~190 rpm (12 cm com varao M10 em ~23 s)
-//     (VEL:150 = 250 rpm mais rapido; VEL:300 = 125 rpm mais forca)
-const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 200UL
+//   TB6600 12 V + NEMA 17 a 1/8: 400 us = ~94 rpm (12 cm com varao M10 em ~46 s)
+//     arranca a 2500 us (15 rpm, muita forca); VEL:300 mais rapido, VEL:600 mais forca
+const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_TB6600) ? 400UL
                                         : (DRIVER == DRIVER_ULN2003) ? 700UL
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
-const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 1600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
+const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 3200 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 3000;   // limites do comando VEL
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
@@ -402,7 +408,7 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x77;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x78;   // mudou: valores antigos sao ignorados
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -472,8 +478,9 @@ void escreverMotor(const uint8_t* pinos, uint8_t bits) {
 // o varao roscado nao deixa a maquete andar sozinha)
 void bobinas(bool ligar) {
   if (PASSO_DIR) {
-    digitalWrite(PIN_M1[2], ligar ? LOW : HIGH);   // EN/ENA: LOW = ligado, HIGH = motor solto
-    digitalWrite(PIN_M2[2], ligar ? LOW : HIGH);
+    uint8_t en = (DRIVER == DRIVER_TB6600) ? ENA_LIGADO : LOW;   // EN do A4988: LOW = ligado
+    digitalWrite(PIN_M1[2], ligar ? en : !en);     // desligado = motor solto, sem corrente
+    digitalWrite(PIN_M2[2], ligar ? en : !en);
   } else if (!ligar) {
     escreverMotor(PIN_M1, 0); escreverMotor(PIN_M2, 0);
   } else if (ULN_12V) {
@@ -490,15 +497,14 @@ void bobinas(bool ligar) {
 void darPasso(int8_t dir) {
   if (PASSO_DIR) {
     static int8_t dirAnt = 0;
-    if (!bobinasLigadas) { bobinas(true); delayMicroseconds(5); }   // TB6600: ENA antes dos pulsos
     if (dir != dirAnt) {
       digitalWrite(PIN_M1[1], (dir > 0) != INVERTER_M1);   // DIR
       digitalWrite(PIN_M2[1], (dir > 0) != INVERTER_M2);
       dirAnt = dir;
-      delayMicroseconds(5);                                 // TB6600: DIR 5 us antes do PUL
+      delayMicroseconds(PULSO_US);                          // TB6600: DIR antes do PUL
     }
     digitalWrite(PIN_M1[0], HIGH); digitalWrite(PIN_M2[0], HIGH);   // impulso STEP / PUL
-    delayMicroseconds(5);                                   // TB6600 precisa de >= 2,5 us
+    delayMicroseconds(PULSO_US);                            // impulso largo (TB6600)
     digitalWrite(PIN_M1[0], LOW);  digitalWrite(PIN_M2[0], LOW);
   } else {
     bobinas(true);
@@ -526,6 +532,11 @@ ISR(TIMER5_COMPA_vect) {
     return;
   }
   if (alvoMotor != alvoAnt) { alvoAnt = alvoMotor; posInicio = posMotor; }
+  if (PASSO_DIR && !bobinasLigadas) {    // liga o driver e espera 20 ms antes do 1.o impulso
+    bobinas(true);
+    OCR5A = 39999;
+    return;
+  }
   int8_t dir = (alvoMotor > posMotor) ? 1 : -1;
   posMotor += dir;
   darPasso(dir);
@@ -1026,7 +1037,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:200, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
+  Serial.println(F("  VOLTAS:68.6, ABERTURA:120, ROSCA:1.75, CARRETO:12, VEL:400, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1090,7 +1101,7 @@ bool comandoAcesso(const char* m) {
   }
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
-    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:200 (100 = mais rapido .. 3000 = devagar)")); return true; }
+    if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:400 (100 = mais rapido .. 3000 = devagar)")); return true; }
     intervaloMin = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
