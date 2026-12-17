@@ -59,7 +59,7 @@ Esta versão **não tem painel solar** (todo o código do painel foi retirado).
 **Mecânica: varão roscado M8, passo 1,25 mm.** O motor roda o varão e a porca (presa a uma metade da maquete, sem poder rodar) avança **1,25 mm por volta** (`MM_POR_VOLTA = 1.25`). Pôr massa / óleo de silicone no varão.
 Eixo do motor (5 mm) ao varão (8 mm): acoplador flexível 5×8 mm.
 
-Por defeito a maquete abre **15 cm, o máximo** (`ABERTURA_MM = 150`, `ABERTURA_MAX_MM = 150`) = **120 voltas** do motor = 192 000 impulsos (TB6600 a 1/8): **~31 s** com `VEL:150` (250 rpm). Nenhum comando deixa abrir mais de 15 cm. `VEL:120` ≈ 25 s; se perder passos, `VEL:200` (~40 s) ou `VEL:400` (~79 s).
+Por defeito a maquete abre **15 cm, o máximo** (`ABERTURA_MM = 150`, `ABERTURA_MAX_MM = 150`) = **120 voltas** do motor = 192 000 impulsos (TB6600 a 1/8): **~1 min 19 s** com `VEL:400`. Nenhum comando deixa abrir mais de 15 cm. `VEL:300` ≈ 1 min; se perder passos, `VEL:600` (~1 min 55 s) ou `VEL:800` (~2 min 35 s).
 
 > Mais rápido: varão trapezoidal T8 (`ROSCA:8`, 10 cm em ~25 s), correia GT2 com polia de 20 dentes (`ROSCA:40`, ~5 s), ou motor NEMA 17 com A4988 (o M10 a ~300 rpm abre 10 cm em ~12 s).
 
@@ -102,7 +102,7 @@ Interruptores DIP do TB6600 (confirmar com a tabela impressa no driver):
 
 - Se escolher outro micropasso nos DIP, mudar `MICROPASSOS` no programa (1, 2, 4, 8, 16 ou 32), senão a abertura sai errada.
 - Impulsos PUL largos (`PULSO_US = 50` µs), arranque lento (5000 µs ≈ 7,5 rpm) e o driver fica 20 ms ligado antes do 1.º impulso.
-- Velocidade por defeito `VEL:150` = 250 rpm: **15 cm com o varão M8 em ~31 s** (arranca a 5000 µs e acelera em 2 voltas). `VEL:120` mais rápido (~25 s); se zumbir sem rodar ou perder passos, `VEL:200` (~40 s) ou `VEL:400` (~79 s).
+- Velocidade por defeito `VEL:400` ≈ 94 rpm: **15 cm com o varão M8 em ~1 min 19 s**. `VEL:300` mais rápido (~1 min); se zumbir sem rodar ou perder passos, `VEL:800` (~2 min 35 s) ou mais.
 - **Motor zumbe mas não roda:** quase sempre os pares de fios do motor estão trocados. Com o driver desligado, medir com o multímetro: os 2 fios de uma bobina dão ~2 Ω (esses vão a A+/A−), os outros 2 a B+/B−. Testar também com o motor solto do varão.
 - **ENA a GND enquanto trabalha:** `ENA_LIGADO = LOW` — este TB6600 só trabalha com o ENA a 0 V. O D40 vai a 0 V antes do 1.º impulso e fica a 0 V durante todo o movimento. Se o motor não arrancar, confirmar os interruptores de corrente (1,5 A) e os pares de fios do motor (preto/verde, vermelho/azul).
 - Com o motor parado e no botão **D47** o D40 fica a 5 V: o driver deixa de dar corrente (não aquece) e não recebe pulsos.
