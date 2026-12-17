@@ -217,4 +217,6 @@ Uso de memória: ~24 KB de programa (9 %) e ~2,2 KB de RAM (27 %).
 - O motor trava suavemente (cerca de 1 volta = 1,25 mm) antes de inverter, para não perder passos.
 - O impulso PUL é terminado pelo temporizador (sem esperas dentro da interrupção), por isso o leitor de cartões é sempre atendido com o motor a andar.
 - Se o cartão não inverter: abrir o Monitor Série (9600) e passar o cartão com o motor a andar. `CARTAO:DC:…` = lido; `Leitura com erro (n bits)` = ruído do motor nos fios do leitor (afastar os fios D0/D1 dos fios do motor, GND comum, condensador 1000 µF nos 12 V do leitor); nada = o leitor não recebeu o cartão (alimentação 12 V do leitor a cair quando o motor anda).
-- Qualquer cartão serve para abrir/fechar a maquete (`QUALQUER_CARTAO_ABRE_MAQUETE = true`); a fechadura da porta continua a abrir só com cartão autorizado. Para aceitar só os cartões gravados: `false`.
+- **Só os cartões autorizados** mexem a maquete (`QUALQUER_CARTAO_ABRE_MAQUETE = false`). Uma leitura com ruído (número desconhecido) aparece como `NEGADO:DC:…` e **não fecha** a maquete.
+- Depois de um cartão aceite, as leituras dos **3 s seguintes são ignoradas** (`TEMPO_ENTRE_CARTOES_MS`; Monitor Série: `Cartao ignorado`).
+- Se a maquete ainda fechar sozinha: ver no Monitor Série o que apareceu antes de `ESTADO:FECHANDO` (`CARTAO:DC:…` = cartão autorizado lido; `FECHAR` = comando pelo USB/tablet).

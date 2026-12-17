@@ -142,8 +142,10 @@
      Maquete aberta ou a abrir: fecha e tranca a porta do DC.
      A meio do movimento inverte logo: a abrir -> passa a fechar,
      a fechar -> passa a abrir (trava suave ~1 volta e inverte).
-     Qualquer cartao serve para a maquete (QUALQUER_CARTAO_ABRE_MAQUETE);
-     a fechadura da porta so abre com cartao autorizado.
+     So os cartoes AUTORIZADOS mexem a maquete (CARTOES_FIXOS, ADD:,
+     APRENDER). Leituras com ruido (numero desconhecido) sao ignoradas
+     e nao fecham a maquete. Depois de um cartao aceite, as leituras dos
+     3 s seguintes sao ignoradas (TEMPO_ENTRE_CARTOES_MS).
      Ao fechar recua sempre exatamente o que avancou.
      A maquete NAO fecha sozinha: o motor so roda ao contrario quando
      e passado um cartao (ou com o comando FECHAR pelo USB).
@@ -283,7 +285,8 @@ const bool     USAR_BOTAO_D22    = false;
 // (se USAR_BOTAO_D22) false = D22 so abre (fechada/parada), nunca inverte o motor
 const bool     BOTAO_D22_INVERTE = false;
 // cartao: abre / fecha a maquete e inverte o motor a meio do movimento
-const bool     QUALQUER_CARTAO_ABRE_MAQUETE = true;  // true: qualquer cartao abre/fecha (false: so os gravados)
+const bool     QUALQUER_CARTAO_ABRE_MAQUETE = false; // false: so os cartoes autorizados (ruido no leitor nao fecha a maquete)
+const unsigned long TEMPO_ENTRE_CARTOES_MS = 3000UL; // depois de um cartao, ignora leituras durante 3 s
                                                      // (a fechadura do DC so abre com cartao autorizado)
 // ---- SENSOR DE APROXIMACAO (PIR) - codigo comentado ----
 // const bool     PRESENCA_ABRE_MAQUETE = true;  // o PIR da porta (D34) tambem poe o motor a abrir
@@ -968,6 +971,7 @@ void estadoPorta() {
 }
 
 // cartao passado no leitor
+unsigned long tCartaoAceite = 0;            // hora do ultimo cartao que mexeu a maquete
 void cartaoLido(uint32_t c) {
   char t[12], l2[17];
   numeroTexto(c, t);
@@ -991,6 +995,7 @@ void cartaoLido(uint32_t c) {
     Serial.print(F("CARTAO:DC:")); Serial.println(t);
     sinalLeitor(true);
     bool vaiAbrir = !(estado == ABERTO || estado == ABRINDO);
+    tCartaoAceite = millis();
     alternarMaquete("cartao");                // abre / fecha / inverte o motor
     if (vaiAbrir) {
       if (CARTAO_ABRE_PORTA) abrirPorta();
@@ -1002,7 +1007,7 @@ void cartaoLido(uint32_t c) {
     Serial.print(F("NEGADO:DC:")); Serial.println(t);
     evento("DC: NEGADO      ", t);
     sinalLeitor(false);
-    if (QUALQUER_CARTAO_ABRE_MAQUETE) alternarMaquete("cartao");  // a porta continua trancada
+    if (QUALQUER_CARTAO_ABRE_MAQUETE) { tCartaoAceite = millis(); alternarMaquete("cartao"); }  // a porta continua trancada
     else torreAlarme();
   }
 }
@@ -1066,6 +1071,9 @@ void tratarAcesso() {
     uint32_t c = descodificar(d, n);
     if (!c) {
       Serial.print(F("Leitura com erro (")); Serial.print(n); Serial.println(F(" bits) - passe outra vez"));
+    } else if (!aprender && tCartaoAceite && agora - tCartaoAceite < TEMPO_ENTRE_CARTOES_MS) {
+      Serial.println(F("Cartao ignorado (menos de 3 s desde o anterior)"));
+      ultimo = c; tUltimo = agora;
     } else if (c != ultimo || agora - tUltimo > 2000UL) {   // ignora repeticoes
       ultimo = c; tUltimo = agora;
       cartaoLido(c);
