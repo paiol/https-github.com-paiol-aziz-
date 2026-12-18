@@ -61,11 +61,14 @@ Eixo do motor (5 mm) ao varão (8 mm): acoplador flexível 5×8 mm.
 
 Por defeito a maquete abre **29 voltas** do motor = **36,25 mm** = 46 400 impulsos (TB6600 a 1/8): o motor trabalha **~40 s** com `VEL:800` (≈ 47 rpm). Máximo: 15 cm (`ABERTURA_MAX_MM = 150`, 120 voltas, ~2 min 37 s). Mais tempo/abertura: `VOLTAS:40` (~54 s), `VOLTAS:60` (~1 min 20 s).
 
+**Tempo fixo (`TEMPO_ABRIR_S = 40`):** o motor trabalha **sempre ~40 s** a abrir (e a fechar), seja qual for a abertura. Se abrir demais, reduza as voltas (ex.: `VOLTAS:15`): abre menos, anda mais devagar e continua a demorar 40 s. A velocidade é calculada sozinha (`CAL` mostra-a). `TEMPO:30` muda o tempo; `VEL:800` volta à velocidade manual e desliga o tempo fixo.
+
 > Mais rápido: varão trapezoidal T8 (`ROSCA:8`, 10 cm em ~25 s), correia GT2 com polia de 20 dentes (`ROSCA:40`, ~5 s), ou motor NEMA 17 com A4988 (o M10 a ~300 rpm abre 10 cm em ~12 s).
 
 | Comando | Efeito |
 |---|---|
-| `VOLTAS:29` | abertura em voltas do motor (29 × 1,25 = 36 mm ≈ 40 s; máximo 120 = 150 mm) |
+| `VOLTAS:29` | abertura em voltas do motor (29 × 1,25 = 36 mm; máximo 120 = 150 mm); demora sempre o `TEMPO` |
+| `TEMPO:40` | o motor trabalha sempre 40 s (velocidade automática) |
 | `ABERTURA:70` | quanto cada metade se afasta (mm) |
 | `ROSCA:1.75` | passo do varão roscado (mm por volta; M10 = 1.75, M8 = 1.25, M6 = 1, T8 = 8) |
 | `CARRETO:12` | só se trocar o varão por um carreto: diâmetro em mm |

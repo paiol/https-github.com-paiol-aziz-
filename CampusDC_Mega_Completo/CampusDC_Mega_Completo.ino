@@ -126,8 +126,13 @@
 
    CALIBRAR A ABERTURA EM MM
    ----------------------------------------------------------
-     ABERTURA_MM = 36.25 -> 29 voltas (varao M8) = motor a trabalhar
-     ~40 s com VEL:800. Maximo: ABERTURA_MAX_MM = 150 (15 cm, 120 voltas).
+     ABERTURA_MM = 36.25 -> 29 voltas (varao M8). Maximo:
+     ABERTURA_MAX_MM = 150 (15 cm, 120 voltas).
+     TEMPO FIXO (TEMPO_ABRIR_S = 40): o motor trabalha SEMPRE ~40 s a abrir
+     (e a fechar), seja qual for a abertura: com VOLTAS:15 abre menos e
+     anda mais devagar, mas continua a demorar 40 s. A velocidade e
+     calculada sozinha. TEMPO:40 muda o tempo; VEL:800 volta a velocidade
+     manual (desliga o tempo fixo); TEMPO:40 liga-o outra vez.
      Nunca abre mais de ABERTURA_MAX_MM (150 mm), seja qual for o comando.
      ABERTURA_MM = quanto cada metade se afasta; MM_POR_VOLTA =
      avanco por volta do motor (varao M8: passo 1,25 mm). Pelo USB
@@ -198,12 +203,14 @@
      APAGAR_CARTOES              -> apaga todos os cartoes
      ABRIR1                      -> abre a porta do DC
      PORTA                       -> estado da porta e da fechadura
-     VOLTAS:29                   -> abertura em voltas do motor (29 = ~40 s; max 120)
+     VOLTAS:29                   -> abertura em voltas do motor (max 120; demora sempre TEMPO)
+     TEMPO:40                    -> o motor trabalha sempre 40 s (velocidade automatica)
      ABERTURA:36.25 / ROSCA:1.25 -> abertura em mm (max 150) / passo do varao
      CARRETO:12                  -> (so se usar carreto em vez de varao)
      CAL / MOVER:5 / ZERO        -> ver calibracao / acertar posicao
-     VEL:800                     -> velocidade maxima (us por passo;
-                                    menor = mais rapido, 100..10000)
+     VEL:800                     -> velocidade manual (us por passo;
+                                    menor = mais rapido, 100..10000;
+                                    desliga o TEMPO fixo)
      ENTRADAS                    -> mostra botoes e sensores (diagnostico)
      LUZES:1 / LUZES:0           -> acende / apaga as luzes (teste)
      AJUDA                       -> mostra os comandos
@@ -278,6 +285,10 @@ const unsigned long INTERVALO_MIN_US    = ULN_12V ? 1500UL : (DRIVER == DRIVER_T
                                         : (MOTOR == MOTOR_28BYJ) ? 350UL : 250UL;
 const long          RAMPA_PASSOS        = ULN_12V ? 400 : (DRIVER == DRIVER_TB6600) ? 1600 : (DRIVER == DRIVER_ULN2003) ? 800 : 2000;  // acelerar / travar
 const uint16_t      VEL_MIN_US = 100, VEL_MAX_US = 10000;   // limites do comando VEL
+// TEMPO FIXO: o motor trabalha sempre este tempo a abrir (e a fechar), seja qual
+// for a abertura (VOLTAS:). A velocidade e calculada sozinha. 0 = velocidade manual (VEL:)
+const uint16_t      TEMPO_ABRIR_S = 40;
+const uint16_t      TEMPO_MAX_S   = 600;      // limite do comando TEMPO (10 min)
 const bool     INVERTER_M1 = false;           // trocar se o motor 1 rodar ao contrario
 const bool     INVERTER_M2 = true;            // folha do outro lado: roda ao contrario
 // botao D22: desligado (so o cartao mexe a maquete). true = volta a funcionar
@@ -425,7 +436,9 @@ volatile uint16_t intervaloMin = INTERVALO_MIN_US;  // velocidade maxima (VEL:)
 float         aberturaMm = ABERTURA_MM, mmPorVolta = MM_POR_VOLTA;
 long          passosAbrir = 0;
 const int     EE_CAL = 300;     // EEPROM: calibracao (depois dos cartoes)
-const uint8_t MAGIC_CAL = 0x82;   // mudou: valores antigos sao ignorados
+const uint8_t MAGIC_CAL = 0x83;   // mudou: valores antigos sao ignorados (volta a 29 voltas / 40 s)
+uint16_t      tempoAbrirS = TEMPO_ABRIR_S;   // 0 = velocidade manual
+void ajustarVelocidade();
 
 // leituras / escritas seguras (o motor anda dentro da interrupcao)
 long posAtual() { noInterrupts(); long p = posMotor; interrupts(); return p; }
@@ -456,31 +469,52 @@ void lerCal() {
     if (!(aberturaMm > 0 && aberturaMm < 5000)) aberturaMm = ABERTURA_MM;
     if (!(mmPorVolta >= 0.2 && mmPorVolta < 700)) mmPorVolta = MM_POR_VOLTA;
     if (v >= VEL_MIN_US && v <= VEL_MAX_US) intervaloMin = v;
+    uint16_t t; EEPROM.get(EE_CAL + 11, t);
+    if (t <= TEMPO_MAX_S) tempoAbrirS = t;
   }
   calcularPassos();
+  ajustarVelocidade();
 }
 
 void guardarCal() {
   if (aberturaMm > ABERTURA_MAX_MM) aberturaMm = ABERTURA_MAX_MM;   // nunca mais de 15 cm
+  calcularPassos();
+  ajustarVelocidade();                       // tempo fixo: nova velocidade para a nova abertura
   EEPROM.update(EE_CAL, MAGIC_CAL);
   EEPROM.put(EE_CAL + 1, aberturaMm);
   EEPROM.put(EE_CAL + 5, mmPorVolta);
   EEPROM.put(EE_CAL + 9, (uint16_t)intervaloMin);
-  calcularPassos();
+  EEPROM.put(EE_CAL + 11, tempoAbrirS);
 }
 
 // velocidade (passos/s) a n passos do inicio ou do fim: sobe em linha reta
 float velInicio() { return 1e6 / INTERVALO_INICIO_US; }
 float velMax()    { return 1e6 / max((unsigned long)intervaloMin, 1UL); }
 
-// tempo aproximado de abertura (acelera, velocidade maxima, trava)
-float segundosAbrir() {
-  float v0 = velInicio(), v1 = max(velMax(), v0);
+// tempo aproximado de abertura (acelera, velocidade maxima, trava) com VEL = im
+float segundosAbrir(uint16_t im) {
+  if (im >= INTERVALO_INICIO_US) return passosAbrir * (im / 1e6);   // devagar: sem rampa
+  float v0 = velInicio(), v1 = 1e6 / im;
   long rampa = min(RAMPA_PASSOS, passosAbrir / 2);
   float k = (v1 - v0) / RAMPA_PASSOS;
   float vTopo = v0 + k * rampa;
   float tRampa = (k > 0) ? log(vTopo / v0) / k : rampa / v0;
   return 2 * tRampa + (passosAbrir - 2 * rampa) / vTopo;
+}
+float segundosAbrir() { return segundosAbrir(intervaloMin); }
+
+// tempo fixo: procura a velocidade com que a abertura demora tempoAbrirS segundos
+void ajustarVelocidade() {
+  if (!tempoAbrirS) return;                  // velocidade manual (VEL:)
+  uint16_t lo = VEL_MIN_US, hi = VEL_MAX_US;
+  if (segundosAbrir(hi) <= tempoAbrirS) lo = hi;        // abertura pequena: o mais devagar possivel
+  else if (segundosAbrir(lo) >= tempoAbrirS) hi = lo;   // abertura grande: o mais depressa possivel
+  while (hi - lo > 1) {
+    uint16_t m = (lo + hi) / 2;
+    if (segundosAbrir(m) < tempoAbrirS) lo = m; else hi = m;
+  }
+  uint16_t im = (tempoAbrirS - segundosAbrir(lo) < segundosAbrir(hi) - tempoAbrirS) ? lo : hi;
+  noInterrupts(); intervaloMin = im; interrupts();
 }
 
 void mostrarCal() {
@@ -492,7 +526,9 @@ void mostrarCal() {
   Serial.print(F(" s. Posicao: ")); Serial.print(posAtual() / passosPorMm(), 1); Serial.println(F(" mm"));
   Serial.print(F("Velocidade: VEL:")); Serial.print(intervaloMin);
   Serial.print(F(" us = ")); Serial.print(velMax(), 0);
-  Serial.print(F(" passos/s = ")); Serial.print(velMax() * 60 / PASSOS_POR_VOLTA, 1); Serial.println(F(" rpm"));
+  Serial.print(F(" passos/s = ")); Serial.print(velMax() * 60 / PASSOS_POR_VOLTA, 1); Serial.print(F(" rpm"));
+  if (tempoAbrirS) { Serial.print(F(" (automatica: TEMPO:")); Serial.print(tempoAbrirS); Serial.println(F(" s)")); }
+  else Serial.println(F(" (manual)"));
 }
 bool          bobinasLigadas = false;
 
@@ -1099,7 +1135,7 @@ void tratarAcesso() {
 void ajuda() {
   Serial.println(F("Comandos: MSG:linha1|linha2, LIMPAR, LISTA, ABRIR, FECHAR, PARAR, ERRO,"));
   Serial.println(F("  APRENDER, CARTOES, ADD:0010512820, DEL:0010512820, APAGAR_CARTOES, ABRIR1, PORTA,"));
-  Serial.println(F("  VOLTAS:29, ABERTURA:36.25, ROSCA:1.25, CARRETO:12, VEL:800, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
+  Serial.println(F("  VOLTAS:29, TEMPO:40, ABERTURA:36.25, ROSCA:1.25, CARRETO:12, VEL:800, CAL, MOVER:5, ZERO, ENTRADAS, LUZES:1, LUZES:0, AJUDA"));
 }
 
 // "0010512820" -> numero; 0 se estiver errado
@@ -1164,7 +1200,15 @@ bool comandoAcesso(const char* m) {
   else if (!strncmp(m, "VEL:", 4)) {          // velocidade maxima em us por passo
     long v = atol(m + 4);
     if (v < VEL_MIN_US || v > VEL_MAX_US) { Serial.println(F("ERRO: ex. VEL:800 (100 = mais rapido .. 10000 = devagar)")); return true; }
-    intervaloMin = v;
+    tempoAbrirS = 0;                           // velocidade manual: desliga o tempo fixo
+    noInterrupts(); intervaloMin = v; interrupts();
+    guardarCal();
+    Serial.print(F("OK, ")); mostrarCal();
+  }
+  else if (!strncmp(m, "TEMPO:", 6)) {        // o motor trabalha sempre N segundos
+    long v = atol(m + 6);
+    if (v < 1 || v > TEMPO_MAX_S) { Serial.println(F("ERRO: ex. TEMPO:40 (segundos, 1..600)")); return true; }
+    tempoAbrirS = v;
     guardarCal();
     Serial.print(F("OK, ")); mostrarCal();
   }
